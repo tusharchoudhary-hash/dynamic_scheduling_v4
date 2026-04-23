@@ -1,0 +1,2206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lead Scheduling Engine — v6</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;500;600;700&display=swap');
+:root{
+  --bg:#0d0f12;--s1:#13161b;--s2:#1a1e25;--s3:#21262f;
+  --b1:rgba(255,255,255,.07);--b2:rgba(255,255,255,.12);
+  --txt:#e8eaed;--mut:#6b7280;--dim:#374151;
+  --m1:#6366f1;--m1l:rgba(99,102,241,.15);--m1b:rgba(99,102,241,.35);
+  --m2:#10b981;--m2l:rgba(16,185,129,.15);--m2b:rgba(16,185,129,.35);
+  --m3:#f59e0b;--m3l:rgba(245,158,11,.15);--m3b:rgba(245,158,11,.35);
+  --ov:#ef4444;--ovl:rgba(239,68,68,.1);
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Syne',sans-serif;background:var(--bg);color:var(--txt);padding:2rem;min-height:100vh;}
+h1{font-size:22px;font-weight:700;letter-spacing:-.5px;margin-bottom:4px;}
+.sub{font-size:13px;color:var(--mut);margin-bottom:2rem;}
+.panel{background:var(--s1);border:1px solid var(--b1);border-radius:12px;margin-bottom:10px;overflow:hidden;}
+.ph{display:flex;align-items:center;justify-content:space-between;padding:13px 18px;cursor:pointer;user-select:none;}
+.ph:hover{background:var(--s2);}
+.pt{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600;}
+.pi{width:26px;height:26px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px;}
+.pc{color:var(--mut);font-size:11px;transition:transform .2s;}
+.panel.open .pc{transform:rotate(180deg);}
+.pb{display:none;padding:0 18px 18px;border-top:1px solid var(--b1);}
+.panel.open .pb{display:block;}
+.sp{margin-top:14px;}
+.sep{height:1px;background:var(--b1);margin:14px 0;}
+.g{display:grid;gap:12px;}
+.g2{grid-template-columns:1fr 1fr;}
+.g3{grid-template-columns:1fr 1fr 1fr;}
+.g4{grid-template-columns:repeat(4,1fr);}
+.g5{grid-template-columns:repeat(5,1fr);}
+@media(max-width:800px){.g3,.g4,.g5{grid-template-columns:1fr 1fr;}}
+.fld{display:flex;flex-direction:column;gap:5px;}
+.fld label{font-size:10px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:var(--mut);}
+input[type=number],input[type=time]{background:var(--s2);border:1px solid var(--b2);border-radius:7px;color:var(--txt);font-family:'DM Mono',monospace;font-size:13px;padding:8px 11px;width:100%;-moz-appearance:textfield;}
+input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;}
+input[type=number]:focus,input[type=time]:focus{outline:none;border-color:var(--m1);}
+input[type=range]{-webkit-appearance:none;width:100%;height:4px;background:var(--s3);border-radius:2px;outline:none;border:none;padding:0;cursor:pointer;}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--m1);border:none;}
+.dname{background:transparent;border:none;border-bottom:1px solid var(--b2);border-radius:0;font-family:'Syne',sans-serif;font-size:14px;font-weight:600;padding:3px 0;color:var(--txt);width:100%;}
+.dname:focus{outline:none;border-color:var(--m1);}
+.btn{border:1px solid var(--b2);border-radius:7px;cursor:pointer;font-family:'Syne',sans-serif;font-size:13px;font-weight:600;padding:9px 18px;background:transparent;color:var(--txt);}
+.btn:hover{background:var(--s2);}
+.btn-run{background:var(--m1);border-color:var(--m1);color:#fff;width:100%;padding:13px;font-size:15px;border-radius:9px;}
+.btn-sm{font-size:11px;padding:5px 12px;}
+.btn-del{border-color:rgba(239,68,68,.3);color:#ef4444;}
+.btn-del:hover{background:rgba(239,68,68,.08);}
+.badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600;font-family:'DM Mono',monospace;}
+.bm1{background:var(--m1l);color:var(--m1);border:1px solid var(--m1b);}
+.bm2{background:var(--m2l);color:var(--m2);border:1px solid var(--m2b);}
+.bm3{background:var(--m3l);color:var(--m3);border:1px solid var(--m3b);}
+.bgood{background:rgba(16,185,129,.1);color:#10b981;border:1px solid rgba(16,185,129,.3);}
+.bwarn{background:rgba(245,158,11,.1);color:#f59e0b;border:1px solid rgba(245,158,11,.3);}
+.bbad{background:rgba(239,68,68,.1);color:#ef4444;border:1px solid rgba(239,68,68,.3);}
+.bov{background:var(--ovl);color:var(--ov);border:1px solid rgba(239,68,68,.3);}
+.mrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:14px;}
+.mc{background:var(--s2);border:1px solid var(--b1);border-radius:8px;padding:11px;}
+.ml{font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--mut);margin-bottom:3px;}
+.mv{font-size:21px;font-weight:700;font-family:'DM Mono',monospace;}
+.ms{font-size:11px;color:var(--mut);margin-top:2px;}
+.tw{overflow-x:auto;border-radius:8px;border:1px solid var(--b1);}
+table{width:100%;border-collapse:collapse;font-size:12px;}
+thead tr{background:var(--s2);}
+th{padding:9px 11px;text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--mut);font-weight:600;border-bottom:1px solid var(--b1);white-space:nowrap;}
+th.r{text-align:right;}
+td{padding:9px 11px;border-bottom:1px solid var(--b1);font-family:'DM Mono',monospace;font-size:11px;}
+td.n{font-family:'Syne',sans-serif;font-size:13px;font-weight:500;}
+td.r{text-align:right;}
+tbody tr:last-child td{border-bottom:none;}
+tbody tr:hover{background:var(--s2);}
+.hgrid{display:flex;flex-direction:column;gap:3px;margin-top:8px;}
+.hrow{display:flex;align-items:center;gap:5px;}
+.hlbl{width:44px;font-size:10px;color:var(--mut);font-family:'DM Mono',monospace;text-align:right;flex-shrink:0;}
+.hcells{display:flex;gap:1px;flex:1;}
+.hcell{height:22px;border-radius:2px;display:flex;align-items:center;justify-content:center;font-size:8px;font-family:'DM Mono',monospace;font-weight:500;border:1px solid transparent;}
+.cm2{background:var(--m2l);color:var(--m2);border-color:var(--m2b);}
+.cm3{background:var(--m3l);color:var(--m3);border-color:var(--m3b);}
+.cm1{background:var(--m1l);color:var(--m1);border-color:var(--m1b);}
+.cempty{background:var(--s3);color:var(--dim);}
+.hstat{font-size:9px;color:var(--mut);font-family:'DM Mono',monospace;margin-left:6px;white-space:nowrap;min-width:120px;}
+.gantt-row{display:flex;align-items:center;gap:8px;margin-bottom:5px;}
+.gantt-label{width:80px;font-size:11px;font-weight:600;flex-shrink:0;text-align:right;}
+.gantt-track{flex:1;height:26px;background:var(--s3);border-radius:5px;position:relative;min-width:400px;}
+.gblock{position:absolute;top:1px;height:24px;border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:8px;font-family:'DM Mono',monospace;font-weight:600;overflow:hidden;cursor:pointer;white-space:nowrap;}
+.gblock:hover{filter:brightness(1.15);z-index:5;}
+.gm2{background:var(--m2);color:#052e16;}
+.gm3{background:var(--m3);color:#451a03;}
+.gm1{background:var(--m1);color:#fff;}
+.formula{background:var(--s2);border:1px solid var(--b2);border-radius:7px;padding:9px 13px;font-family:'DM Mono',monospace;font-size:11px;color:var(--m2);margin:5px 0;line-height:1.8;}
+.info{background:rgba(99,102,241,.07);border:1px solid rgba(99,102,241,.3);border-radius:7px;padding:9px 13px;font-size:12px;color:var(--m1);margin:6px 0;}
+.warn{background:rgba(245,158,11,.07);border:1px solid rgba(245,158,11,.3);border-radius:7px;padding:9px 13px;font-size:12px;color:#f59e0b;margin:6px 0;}
+.ok{background:rgba(16,185,129,.07);border:1px solid rgba(16,185,129,.3);border-radius:7px;padding:9px 13px;font-size:12px;color:#10b981;margin:6px 0;}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--mut);margin:8px 0;}
+.li{display:flex;align-items:center;gap:5px;}
+.ld{width:10px;height:10px;border-radius:2px;}
+.dtabs{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:12px;}
+.dtab{padding:5px 13px;border-radius:5px;font-size:11px;font-weight:600;cursor:pointer;border:1px solid var(--b2);background:transparent;color:var(--mut);font-family:'Syne',sans-serif;}
+.dtab.active{background:var(--m1);border-color:var(--m1);color:#fff;}
+.slider-row{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
+.slider-row label{font-size:11px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;color:var(--mut);width:120px;flex-shrink:0;}
+.slider-val{font-size:13px;font-family:'DM Mono',monospace;width:40px;text-align:right;flex-shrink:0;}
+.zone-bar{height:32px;border-radius:8px;overflow:hidden;display:flex;margin:10px 0;}
+.zseg{display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;font-family:'DM Mono',monospace;transition:width .2s;white-space:nowrap;overflow:hidden;}
+.toggle-btn{background:transparent;border:none;border-radius:5px;color:var(--mut);cursor:pointer;font-family:'Syne',sans-serif;font-size:12px;font-weight:600;padding:5px 14px;}
+.toggle-btn.toggle-active{background:var(--m1);color:#fff;}
+.inherited-tag{font-size:9px;background:rgba(107,114,128,.15);color:var(--mut);border:1px solid var(--b1);border-radius:3px;padding:1px 5px;margin-left:5px;vertical-align:middle;}
+.reset-link{font-size:10px;color:var(--m1);cursor:pointer;text-decoration:underline;margin-left:8px;}
+.reset-link:hover{opacity:.7;}
+.doc-floor-override{background:var(--s2);border:1px solid var(--b1);border-radius:8px;padding:10px 12px;margin-top:10px;}
+.tip{position:fixed;background:var(--s1);border:1px solid var(--b2);border-radius:8px;padding:8px 12px;font-size:11px;font-family:'DM Mono',monospace;pointer-events:none;z-index:9999;display:none;line-height:1.7;min-width:160px;}
+</style>
+</head>
+<body>
+<div class="tip" id="tip"></div>
+<h1>Lead Scheduling Engine — v6</h1>
+<p class="sub">Slot-partition algorithm · Zone 1: ratio/min-slots guaranteed floor · Zone 2: dynamic M2→M3→M1 · FIFO</p>
+
+<!-- MODE TABS -->
+<div style="display:flex;gap:6px;margin-bottom:18px;">
+  <button id="tabManual" class="btn" style="background:var(--m1);border-color:var(--m1);color:#fff;" onclick="switchTab('manual')">⚙ Manual Simulation</button>
+  <button id="tabCsv" class="btn" onclick="switchTab('csv')">📂 CSV Import</button>
+  <button id="tabLifecycle" class="btn" onclick="switchTab('lifecycle')">🔄 Lead Lifecycle</button>
+</div>
+
+<!-- MANUAL MODE -->
+<div id="modeManual">
+<div class="panel open" id="pg">
+  <div class="ph" onclick="tp('pg')"><div class="pt"><div class="pi" style="background:rgba(99,102,241,.15);color:var(--m1);">⚙</div>Global configuration</div><div class="pc">▼</div></div>
+  <div class="pb"><div class="sp">
+    <div class="g g3">
+      <div class="fld"><label>Atomic slot (min)</label><input type="number" id="gAs" value="5" min="1" max="60" oninput="refresh()"></div>
+      <div class="fld"><label>Default max leads/hr (lph)</label><input type="number" id="gLph" value="5" min="1" max="60" oninput="refresh()"></div>
+      <div class="fld"><label>Simulation days</label><input type="number" id="gDays" value="5" min="1" max="14" oninput="renderBuckets()"></div>
+    </div>
+    <div class="sep"></div>
+    <div class="g g3">
+      <div class="fld"><label>M1 duration (min)</label><input type="number" id="gM1d" value="15" min="1" max="120" oninput="refresh()"></div>
+      <div class="fld"><label>M2 duration (min)</label><input type="number" id="gM2d" value="10" min="1" max="120" oninput="refresh()"></div>
+      <div class="fld"><label>M3 duration (min)</label><input type="number" id="gM3d" value="5" min="1" max="120" oninput="refresh()"></div>
+    </div>
+    <div id="slotInfo" class="sp"></div>
+  </div></div>
+</div>
+
+<!-- ZONE CONFIG -->
+<div class="panel open" id="pz">
+  <div class="ph" onclick="tp('pz')"><div class="pt"><div class="pi" style="background:rgba(129,140,248,.15);color:#818cf8;">Z</div>Zone configuration</div><div class="pc">▼</div></div>
+  <div class="pb"><div class="sp">
+
+    <!-- Zone 1 size slider — unchanged -->
+    <div class="slider-row">
+      <label>Zone 1 size</label>
+      <input type="range" id="z1pct" min="0" max="100" value="60" oninput="onZone()">
+      <span class="slider-val" id="z1v">60%</span>
+    </div>
+    <div style="font-size:12px;color:var(--mut);margin-bottom:18px;">
+      Zone 1 = <span id="z1d" style="color:#818cf8;">60%</span> of each doctor's daily slots are ring-fenced and distributed by the floor below.
+      Zone 2 = <span id="z2d" style="color:var(--m2);">40%</span> pure dynamic M2→M3→M1 from remaining slots.
+    </div>
+
+    <!-- Zone 1 floor — toggle -->
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+      <div style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--mut);">Zone 1 floor allocation mode</div>
+      <div style="display:flex;background:var(--s3);border-radius:7px;padding:3px;gap:3px;">
+        <button id="toggleRatio" class="toggle-btn toggle-active" onclick="setFloorMode('ratio')">Ratio</button>
+        <button id="toggleMinSlots" class="toggle-btn" onclick="setFloorMode('minslots')">Min Slots</button>
+      </div>
+    </div>
+
+    <!-- Ratio mode inputs -->
+    <div id="ratioMode">
+      <div style="font-size:11px;color:var(--mut);margin-bottom:10px;">
+        Enter relative weights. The engine converts these to whole slot counts against each doctor's Zone 1 pool. Remainder goes to M2 (highest priority).
+      </div>
+      <div class="g g3" style="margin-bottom:10px;">
+        <div class="fld">
+          <label style="color:var(--m2);">M2 ratio</label>
+          <input type="number" id="gM2r" value="3" min="0" max="99" oninput="onFloor()">
+        </div>
+        <div class="fld">
+          <label style="color:var(--m3);">M3 ratio</label>
+          <input type="number" id="gM3r" value="2" min="0" max="99" oninput="onFloor()">
+        </div>
+        <div class="fld">
+          <label style="color:var(--m1);">M1 ratio</label>
+          <input type="number" id="gM1r" value="1" min="0" max="99" oninput="onFloor()">
+        </div>
+      </div>
+
+      <!-- Distribution mode toggle -->
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+        <div>
+          <div style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--mut);">Distribution within Zone 1</div>
+          <div style="font-size:11px;color:var(--mut);margin-top:3px;" id="distModeDesc">
+            Horizontal: deal ratio sequence each hour (M2×r, M3×r, M1×r per hour)
+          </div>
+        </div>
+        <div style="display:flex;background:var(--s3);border-radius:7px;padding:3px;gap:3px;flex-shrink:0;margin-left:12px;">
+          <button id="toggleHoriz" class="toggle-btn toggle-active" onclick="setDistMode('horizontal')">Horizontal</button>
+          <button id="toggleVert"  class="toggle-btn" onclick="setDistMode('vertical')">Vertical</button>
+        </div>
+      </div>
+
+      <div id="ratioPreviewGlobal" class="formula" style="margin-bottom:6px;"></div>
+    </div>
+
+    <!-- Min Slots mode inputs -->
+    <div id="minSlotsMode" style="display:none;">
+      <div style="font-size:11px;color:var(--mut);margin-bottom:10px;">
+        Enter guaranteed slot counts directly for Zone 1. Sum must not exceed Zone 1 capacity. Remainder goes to Zone 2.
+      </div>
+      <div class="g g3" style="margin-bottom:10px;">
+        <div class="fld">
+          <label style="color:var(--m2);">M2 min slots</label>
+          <input type="number" id="gM2s" value="12" min="0" max="999" oninput="onFloor()">
+        </div>
+        <div class="fld">
+          <label style="color:var(--m3);">M3 min slots</label>
+          <input type="number" id="gM3s" value="8" min="0" max="999" oninput="onFloor()">
+        </div>
+        <div class="fld">
+          <label style="color:var(--m1);">M1 min slots</label>
+          <input type="number" id="gM1s" value="4" min="0" max="999" oninput="onFloor()">
+        </div>
+      </div>
+      <div id="minSlotsPreviewGlobal" class="formula" style="margin-bottom:6px;"></div>
+    </div>
+
+    <div id="floorSum" style="margin-bottom:14px;"></div>
+
+    <!-- Zone bar visualiser -->
+    <div style="margin-top:6px;">
+      <div style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--mut);margin-bottom:6px;">Zone visualiser (per hour, avg doctor)</div>
+      <div class="zone-bar" id="zoneBar"></div>
+      <div class="legend">
+        <div class="li"><div class="ld" style="background:var(--m2)"></div>M2 floor (Zone 1)</div>
+        <div class="li"><div class="ld" style="background:var(--m3)"></div>M3 floor (Zone 1)</div>
+        <div class="li"><div class="ld" style="background:var(--m1)"></div>M1 floor (Zone 1)</div>
+        <div class="li"><div class="ld" style="background:var(--s3)"></div>Zone 2 dynamic</div>
+      </div>
+    </div>
+    <div id="zonePreview" class="sp"></div>
+  </div></div>
+</div>
+
+<!-- DOCTORS -->
+<div class="panel open" id="pd">
+  <div class="ph" onclick="tp('pd')"><div class="pt"><div class="pi" style="background:rgba(16,185,129,.15);color:var(--m2);">+</div>Doctor configuration</div><div class="pc">▼</div></div>
+  <div class="pb"><div class="sp">
+    <!-- Global schedule template — apply to all -->
+    <div style="background:var(--s2);border:1px solid var(--b1);border-radius:8px;padding:10px 12px;margin-bottom:12px;">
+      <div style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--mut);margin-bottom:8px;">Apply to all doctors</div>
+      <div class="g g4" style="margin-bottom:8px;">
+        <div class="fld"><label>Start time</label><input type="time" id="allStart" value="09:00"></div>
+        <div class="fld"><label>Work hours</label><input type="number" id="allWorkH" value="8" min="1" max="24" step=".5"></div>
+        <div class="fld"><label>Break hours</label><input type="number" id="allBreakH" value="1" min="0" max="12" step=".5"></div>
+        <div class="fld"><label>Max leads/hr</label><input type="number" id="allLph" value="5" min="1" max="60"></div>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-sm" onclick="applyAllSettings()">↓ Apply to all doctors</button>
+        <button class="btn btn-sm" onclick="copyLph()">Copy default lph to all</button>
+        <button class="btn btn-sm" onclick="addDoc()">+ Add doctor</button>
+      </div>
+    </div>
+    <div id="docList"></div>
+  </div></div>
+</div>
+
+<!-- DAY BUCKETS -->
+<div class="panel open" id="pl">
+  <div class="ph" onclick="tp('pl')"><div class="pt"><div class="pi" style="background:rgba(245,158,11,.15);color:var(--m3);">≡</div>Day-by-day lead buckets</div><div class="pc">▼</div></div>
+  <div class="pb"><div class="sp">
+    <p style="font-size:12px;color:var(--mut);margin-bottom:12px;">M2 and M3 are sticky per doctor. M1 is a global free-flowing pool.</p>
+    <div id="dayBuckets"></div>
+  </div></div>
+</div>
+
+<div style="margin:12px 0;"><div id="capWarn"></div><button class="btn btn-run" onclick="runSim()">▶ Run simulation</button></div>
+<div id="results"></div>
+</div><!-- end modeManual -->
+
+<!-- CSV MODE -->
+<div id="modeCsv" style="display:none;">
+  <div class="panel open">
+    <div class="ph"><div class="pt"><div class="pi" style="background:rgba(99,102,241,.15);color:var(--m1);">📂</div>CSV Import — Real World Data</div></div>
+    <div class="pb"><div class="sp">
+      <div style="font-size:12px;color:var(--mut);margin-bottom:6px;">
+        Upload your doctor distribution CSV. Expected columns: <span style="font-family:'DM Mono',monospace;color:var(--txt);">Doc Id, M1, M2, M3, Therapy, Per Hour leads, Day</span>
+      </div>
+      <div class="info" style="margin-bottom:14px;">
+        Zone config, ratio mode, atomic slot size, and consultation durations are inherited from Global + Zone configuration above. Only doctor schedule defaults are set here.
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;margin-bottom:16px;">
+        <input type="file" id="csvFile" accept=".csv" style="display:none" onchange="loadCSV(this)">
+        <button class="btn" onclick="$('csvFile').click()">📂 Choose CSV file</button>
+        <span id="csvFileName" style="font-size:12px;color:var(--mut);">No file selected</span>
+      </div>
+
+      <div class="sep"></div>
+      <div style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--mut);margin-bottom:10px;">Doctor schedule defaults (overridable per doctor)</div>
+      <div class="g g4" style="margin-bottom:14px;">
+        <div class="fld"><label>Work hours/day</label><input type="number" id="csvWorkH" value="8" min="1" max="24" step=".5" oninput="renderCsvDoctors()"></div>
+        <div class="fld"><label>Break hours/day</label><input type="number" id="csvBreakH" value="1" min="0" max="12" step=".5" oninput="renderCsvDoctors()"></div>
+        <div class="fld"><label>Start time</label><input type="time" id="csvStart" value="09:00" onchange="renderCsvDoctors()"></div>
+        <div class="fld"><label>Simulation days</label><input type="number" id="csvDays" value="40" min="1" max="90" oninput="renderCsvDoctors()"></div>
+      </div>
+
+      <!-- Live summary of inherited global config -->
+      <div id="csvGlobalSummary" class="formula" style="margin-bottom:14px;"></div>
+
+      <div id="csvDoctorList"></div>
+      <div id="csvCapWarn"></div>
+      <div style="margin-top:14px;" id="csvRunWrap" style="display:none;">
+        <button class="btn btn-run" onclick="runCsvSim()">▶ Run simulation</button>
+      </div>
+    </div></div>
+  </div>
+  <div id="csvResults"></div>
+</div>
+
+<!-- LIFECYCLE MODE -->
+<div id="modeLifecycle" style="display:none;">
+  <div class="panel open">
+    <div class="ph"><div class="pt"><div class="pi" style="background:rgba(16,185,129,.15);color:var(--m2);">🔄</div>Lead Lifecycle Simulator</div></div>
+    <div class="pb"><div class="sp">
+
+      <div class="info" style="margin-bottom:12px;">
+        Each acquired user: <strong style="color:var(--m1)">M1</strong> on acquisition day →
+        <strong style="color:var(--m2)">M2</strong> on day +40 →
+        <strong style="color:var(--m3)">M3</strong> on day +80.
+        Doctor assignment is sticky — M2 and M3 go to the same doctor who did M1.<br>
+        <strong>Zone 1</strong> (ring-fenced %): uses ratio/min-slots floor to guarantee M2/M3/M1 minimums per hour.
+        <strong>Zone 2</strong> (remaining slots): pure greedy <strong>M2→M3→M1</strong> — ratio does not apply here, M2 always fills first.
+        Uses doctors from CSV Import (or Manual tab if no CSV loaded).
+      </div>
+
+      <div id="lcGlobalSummary" class="formula" style="margin-bottom:14px;"></div>
+
+      <div style="background:var(--s2);border:1px solid var(--b1);border-radius:8px;padding:10px 12px;margin-bottom:16px;">
+        <div style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--mut);margin-bottom:8px;">Doctor schedule (applied to all doctors equally)</div>
+        <div class="g g3" style="margin-bottom:8px;">
+          <div class="fld"><label>Work hours/day</label><input type="number" id="lcWorkH" value="8" min="1" max="24" step=".5" oninput="updateLcQueuePreview()"></div>
+          <div class="fld"><label>Break hours/day</label><input type="number" id="lcBreakH" value="1" min="0" max="12" step=".5" oninput="updateLcQueuePreview()"></div>
+          <div class="fld"><label>Start time</label><input type="time" id="lcStart" value="09:00"></div>
+        </div>
+        <button class="btn btn-sm" onclick="importFromManual()">↑ Import from Manual tab settings</button>
+        <span style="font-size:10px;color:var(--mut);margin-left:8px;">Copies Apply-to-all settings from doctor config</span>
+      </div>
+
+      <div class="sep"></div>
+
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+        <div>
+          <div style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--mut);">Daily acquisition funnel — 90 days</div>
+          <div style="font-size:11px;color:var(--mut);margin-top:2px;">M1 flows every day. M2 starts day 41. M3 starts day 81.</div>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <div class="fld" style="flex-direction:row;align-items:center;gap:6px;margin:0;">
+            <label style="white-space:nowrap;font-size:10px;">Base/day</label>
+            <input type="number" id="lcBase" value="50" min="0" style="width:70px;" oninput="lcFillUniform()">
+          </div>
+          <button class="btn btn-sm" onclick="lcFillUniform()">Fill all</button>
+        </div>
+      </div>
+
+      <!-- Spike tool -->
+      <div style="background:var(--s2);border:1px solid var(--b1);border-radius:8px;padding:10px 12px;margin-bottom:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <span style="font-size:11px;color:var(--mut);font-weight:600;">⚡ Spike:</span>
+        <div class="fld" style="flex-direction:row;align-items:center;gap:5px;margin:0;">
+          <label style="font-size:10px;white-space:nowrap;">Day</label>
+          <input type="number" id="lcSpikeDay" min="1" max="90" placeholder="e.g. 15" style="width:70px;">
+        </div>
+        <div class="fld" style="flex-direction:row;align-items:center;gap:5px;margin:0;">
+          <label style="font-size:10px;white-space:nowrap;">Acquisitions</label>
+          <input type="number" id="lcSpikeVal" min="0" placeholder="e.g. 500" style="width:80px;">
+        </div>
+        <button class="btn btn-sm" onclick="lcApplySpike()">Apply</button>
+        <button class="btn btn-sm" onclick="lcFillUniform()">Reset all</button>
+      </div>
+
+      <!-- Funnel grid — 90 days in 10 columns -->
+      <div style="overflow-x:auto;margin-bottom:12px;">
+        <div id="lcFunnelGrid" style="display:grid;grid-template-columns:repeat(10,1fr);gap:3px;min-width:600px;"></div>
+      </div>
+
+      <div id="lcQueuePreview" class="formula" style="margin-bottom:14px;"></div>
+
+      <div style="display:flex;gap:8px;margin-bottom:12px;">
+        <button class="btn btn-sm" onclick="lcSetupValidation()" style="border-color:var(--m3);color:var(--m3);">
+          ⚡ Validation mode — 5 equal doctors, 50/day
+        </button>
+      </div>
+
+      <button class="btn btn-run" onclick="runLifecycleSim()">▶ Run 90-day lifecycle simulation</button>
+    </div></div>
+  </div>
+  <div id="lcResults"></div>
+</div>
+
+<script>
+// ═══════════════ STATE ═══════════════
+let docs = [];
+let _floorMode = 'ratio'; // 'ratio' | 'minslots'
+let _distMode  = 'horizontal'; // 'horizontal' | 'vertical' (only applies in ratio mode)
+
+// ═══════════════ HELPERS ═══════════════
+const $   = id => document.getElementById(id);
+const fv  = id => parseFloat($(id)?.value) || 0;
+const iv  = id => parseInt($(id)?.value)   || 0;
+const tp  = id => $(id).classList.toggle('open');
+const t2m = hhmm => { const [h,m]=hhmm.split(':').map(Number); return h*60+m; };
+const m2t = m    => `${String(Math.floor(m/60)%24).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;
+
+// ═══════════════ CAPACITY MATH ═══════════════
+const netMin   = d  => (d.workH - d.breakH) * 60;
+const totSlots = (d,as) => Math.floor(netMin(d) / as);
+const sph      = as => Math.floor(60 / as);
+const sfl      = (dur,as) => Math.ceil(dur / as); // slots for one lead
+
+// ── Floor mode toggle ──
+function setFloorMode(mode) {
+  _floorMode = mode;
+  $('toggleRatio').classList.toggle('toggle-active', mode==='ratio');
+  $('toggleMinSlots').classList.toggle('toggle-active', mode==='minslots');
+  $('ratioMode').style.display    = mode==='ratio'    ? '' : 'none';
+  $('minSlotsMode').style.display = mode==='minslots' ? '' : 'none';
+  // Sync min-slots inputs from ratio when switching to minslots
+  if(mode==='minslots') syncRatioToMinSlots();
+  // Re-render doctor cards so their override UI updates
+  renderDocs();
+  onFloor();
+}
+
+function setDistMode(mode) {
+  _distMode = mode;
+  $('toggleHoriz').classList.toggle('toggle-active', mode==='horizontal');
+  $('toggleVert').classList.toggle('toggle-active',  mode==='vertical');
+  $('distModeDesc').textContent = mode==='horizontal'
+    ? 'Horizontal: deal ratio sequence each hour (M2×r, M3×r, M1×r per hour). Best when ratio = lph.'
+    : 'Vertical: fill all M2 slots top-down across hours first, then M3, then M1. Ratio defines day-level split.';
+  onFloor();
+}
+// using the ratio-derived values for a "reference" doctor (avg capacity)
+function syncRatioToMinSlots() {
+  const r2=iv('gM2r'), r3=iv('gM3r'), r1=iv('gM1r');
+  const total=r2+r3+r1; if(!total) return;
+  // Use a representative 35-slot day for the hint
+  const ref=35, z1=iv('z1pct')/100, z1slots=Math.floor(ref*z1);
+  $('gM2s').value = Math.floor(z1slots*r2/total);
+  $('gM3s').value = Math.floor(z1slots*r3/total);
+  $('gM1s').value = Math.floor(z1slots*r1/total);
+}
+
+// ── Global floor config (returns m2f,m3f,m1f as slot fractions 0-1 for compat) ──
+// Now returns absolute slot counts for Zone 1 pool
+function getGlobalFloorSlots(z1SlotCount) {
+  if(_floorMode==='ratio'){
+    const r2=iv('gM2r'), r3=iv('gM3r'), r1=iv('gM1r');
+    const total=r2+r3+r1; if(!total) return{m2:0,m3:0,m1:0};
+    const m2=Math.floor(z1SlotCount*r2/total);
+    const m3=Math.floor(z1SlotCount*r3/total);
+    const m1=Math.floor(z1SlotCount*r1/total);
+    // Distribute any remainder (from floor) to highest priority type that has ratio>0
+    let rem=z1SlotCount-m2-m3-m1;
+    let rm2=m2,rm3=m3,rm1=m1;
+    if(rem>0&&r2>0){rm2++;rem--;}
+    if(rem>0&&r3>0){rm3++;rem--;}
+    if(rem>0&&r1>0){rm1++;rem--;}
+    return{m2:rm2,m3:rm3,m1:rm1};
+  } else {
+    return{m2:iv('gM2s'), m3:iv('gM3s'), m1:iv('gM1s')};
+  }
+}
+
+// ── Per-doctor floor: returns absolute slot counts for this doctor's Zone 1 ──
+function getDocFloorSlots(doc, z1SlotCount) {
+  if(_floorMode==='ratio'){
+    const r2 = doc.m2r != null ? doc.m2r : iv('gM2r');
+    const r3 = doc.m3r != null ? doc.m3r : iv('gM3r');
+    const r1 = doc.m1r != null ? doc.m1r : iv('gM1r');
+    const total=r2+r3+r1; if(!total) return{m2:0,m3:0,m1:0};
+    const m2=Math.floor(z1SlotCount*r2/total);
+    const m3=Math.floor(z1SlotCount*r3/total);
+    const m1=Math.floor(z1SlotCount*r1/total);
+    // Remainder from floor goes to highest priority type that has ratio>0
+    let rem=z1SlotCount-m2-m3-m1;
+    let rm2=m2,rm3=m3,rm1=m1;
+    if(rem>0&&r2>0){rm2++;rem--;}
+    if(rem>0&&r3>0){rm3++;rem--;}
+    if(rem>0&&r1>0){rm1++;rem--;}
+    return{m2:rm2,m3:rm3,m1:rm1};
+  } else {
+    const m2 = doc.m2s != null ? doc.m2s : iv('gM2s');
+    const m3 = doc.m3s != null ? doc.m3s : iv('gM3s');
+    const m1 = doc.m1s != null ? doc.m1s : iv('gM1s');
+    return{m2,m3,m1};
+  }
+}
+
+// ── Legacy getZC — kept for zone bar compat, now derived from floor slots ──
+function getZC(d) {
+  return { z1pct: iv('z1pct') };
+}
+
+// Per-hour slot windows derived from floor slot counts
+// z1SlotCount = total Zone 1 slots for this doctor's day
+// Returns per-hour equivalent by dividing by numH
+function windows(doc, SPH, numH) {
+  const ts_doc = totSlots(doc, fv('gAs'));
+  const z1pct  = iv('z1pct') / 100;
+  const z1Total = Math.floor(ts_doc * z1pct);
+  const fs = getDocFloorSlots(doc, z1Total);
+  // Per-hour floor (spread vertically)
+  const m2win = numH>0 ? Math.floor(fs.m2/numH) * sfl(fv('gM2d'),fv('gAs')) : 0;
+  const m3win = numH>0 ? Math.floor(fs.m3/numH) * sfl(fv('gM3d'),fv('gAs')) : 0;
+  const m1win = numH>0 ? Math.floor(fs.m1/numH) * sfl(fv('gM1d'),fv('gAs')) : 0;
+  return { m2win, m3win, m1win, z1Total, fs };
+}
+
+// ═══════════════ ZONE UI ═══════════════
+function onZone() {
+  const v = iv('z1pct');
+  $('z1v').textContent = v+'%';
+  $('z1d').textContent = v+'%';
+  $('z2d').textContent = (100-v)+'%';
+  onFloor();
+}
+
+function onFloor() {
+  const refSlots = 35;
+  const z1Total  = Math.floor(refSlots * iv('z1pct') / 100);
+  const fs = getGlobalFloorSlots(z1Total);
+  const sum = fs.m2+fs.m3+fs.m1;
+  const lph = iv('gLph');
+
+  if(_floorMode==='ratio'){
+    const r2=iv('gM2r'), r3=iv('gM3r'), r1=iv('gM1r'), rt=r2+r3+r1;
+    if(!rt){ $('ratioPreviewGlobal').innerHTML='Enter ratio values above'; }
+    else {
+      // What normalizeLph will actually deal per hour
+      const scaled = normalizeLph(r2, r3, r1, lph);
+      const seqSum = scaled.m2+scaled.m3+scaled.m1;
+      const ratioMatchesLph = (rt === lph);
+      const scaledMatchesRatio = (r2>0?(scaled.m2/r2).toFixed(2):0) === (r3>0?(scaled.m3/r3).toFixed(2):0);
+
+      let warn = '';
+      if(rt !== lph){
+        warn = `<div class="warn" style="margin-top:6px;">
+          ⚠ Ratio sum (${rt}) ≠ lph (${lph}). Best practice: set ratio values so they sum exactly to lph (${lph}) to avoid normalization distortion.<br>
+          Actual deal per hour after normalization: <span style="color:var(--m2)">M2=${scaled.m2}</span> <span style="color:var(--m3)">M3=${scaled.m3}</span> <span style="color:var(--m1)">M1=${scaled.m1}</span> (${seqSum}/${lph} lph) — greedy fills remaining ${lph-seqSum} slots in Zone 2.
+        </div>`;
+      } else {
+        warn = `<div class="ok" style="margin-top:6px;">✓ Ratio sum = lph (${lph}). Deal sequence is exact: M2=${scaled.m2} M3=${scaled.m3} M1=${scaled.m1} per hour.</div>`;
+      }
+
+      $('ratioPreviewGlobal').innerHTML =
+        `Ratio ${r2}:${r3}:${r1} → Zone 1 (${z1Total} slots of ${refSlots} ref day): <span style="color:var(--m2)">M2=${fs.m2}</span> <span style="color:var(--m3)">M3=${fs.m3}</span> <span style="color:var(--m1)">M1=${fs.m1}</span> · remainder=${z1Total-sum} → Zone 2`
+        + warn;
+    }
+  } else {
+    const entered = iv('gM2s')+iv('gM3s')+iv('gM1s');
+    const ok = entered <= z1Total;
+    $('minSlotsPreviewGlobal').innerHTML =
+      `Min slots entered: <span style="color:var(--m2)">M2=${iv('gM2s')}</span> <span style="color:var(--m3)">M3=${iv('gM3s')}</span> <span style="color:var(--m1)">M1=${iv('gM1s')}</span> · sum=${entered} · Zone 1 ref=${z1Total} slots`+
+      (ok ? ` <span style="color:var(--m2)">✓</span>` : ` <span style="color:var(--ov)">⚠ exceeds Zone 1 (${z1Total})</span>`);
+  }
+
+  $('floorSum').innerHTML = '';
+  drawBar(); drawPreview(); refresh();
+}
+
+function drawBar() {
+  const z1pct=iv('z1pct');
+  const refSlots=35, z1Total=Math.floor(refSlots*z1pct/100);
+  const fs=getGlobalFloorSlots(z1Total);
+  const sum=fs.m2+fs.m3+fs.m1;
+  const m2w=(fs.m2/refSlots*100).toFixed(1);
+  const m3w=(fs.m3/refSlots*100).toFixed(1);
+  const m1w=(fs.m1/refSlots*100).toFixed(1);
+  const z2w=(100-parseFloat(m2w)-parseFloat(m3w)-parseFloat(m1w)).toFixed(1);
+  $('zoneBar').innerHTML =
+    `<div class="zseg" style="width:${m2w}%;background:var(--m2);color:#052e16;">${+m2w>4?m2w+'%':''}</div>`+
+    `<div class="zseg" style="width:${m3w}%;background:var(--m3);color:#451a03;">${+m3w>4?m3w+'%':''}</div>`+
+    `<div class="zseg" style="width:${m1w}%;background:var(--m1);color:#fff;">${+m1w>4?m1w+'%':''}</div>`+
+    `<div class="zseg" style="width:${z2w}%;background:var(--s3);color:var(--mut);">${+z2w>4?z2w+'% dyn':''}</div>`;
+}
+function drawPreview() {
+  const as=fv('gAs'), m1d=fv('gM1d'), m2d=fv('gM2d'), m3d=fv('gM3d'), lph=fv('gLph');
+  const SPH=sph(as), S1=sfl(m1d,as), S2=sfl(m2d,as), S3=sfl(m3d,as);
+  // Use a reference doctor: 7hr net
+  const refDoc = {workH:8, breakH:1};
+  const ts = totSlots(refDoc, as);
+  const numH = Math.ceil(ts/SPH);
+  const z1Total = Math.floor(ts * iv('z1pct') / 100);
+  const fs = getGlobalFloorSlots(z1Total);
+  const z2slots = ts - z1Total;
+  $('zonePreview').innerHTML=`
+    <div class="formula">
+      Reference doctor (${refDoc.workH-refDoc.breakH}hr net · ${ts} slots · ${numH}hrs · lph=${lph}):<br>
+      Zone 1 = ${z1Total} slots (${iv('z1pct')}%) → M2=<span style="color:var(--m2)">${fs.m2}</span> M3=<span style="color:var(--m3)">${fs.m3}</span> M1=<span style="color:var(--m1)">${fs.m1}</span> slots guaranteed (day budget)<br>
+      Vertical placement: cycles hours 1→${numH} repeatedly until each type's day budget is filled. lph cap enforced per hour.<br>
+      Zone 2 = ${z2slots} slots → greedy M2→M3→M1 from remaining queue
+    </div>
+    <div class="info">Even a budget of 1 M1 slot will find a home — the vertical loop scans all hours to place it. No pre-division by hour count.</div>`;
+}
+
+
+// ═══════════════ PREVIEW ═══════════════
+function refresh() {
+  const as=fv('gAs'), m1d=fv('gM1d'), m2d=fv('gM2d'), m3d=fv('gM3d'), lph=fv('gLph');
+  docs.forEach(d => { if (!d._lphOvr) d.lph = lph; });
+  $('slotInfo').innerHTML = `
+    <div class="formula">
+      Slots/hr = FLOOR(60÷${as}) = ${sph(as)}<br>
+      M1(${m1d}min) = ${sfl(m1d,as)} slots/lead · M2(${m2d}min) = ${sfl(m2d,as)} slots/lead · M3(${m3d}min) = ${sfl(m3d,as)} slots/lead
+    </div>`;
+  renderDocs(); drawPreview(); renderBuckets(); renderCapWarn();
+  updateCsvGlobalSummary();
+}
+
+
+// ═══════════════ DOCTORS ═══════════════
+function renderDocs() {
+  const as=fv('gAs'), m1d=fv('gM1d'), m2d=fv('gM2d'), m3d=fv('gM3d');
+  const SPH=sph(as);
+  $('docList').innerHTML = docs.map((d,i) => {
+    const ts=totSlots(d,as), numH=Math.ceil(ts/SPH);
+    const z1pct=iv('z1pct');
+    const z1Total=Math.floor(ts*z1pct/100);
+    const fs=getDocFloorSlots(d, z1Total);
+    const z2slots=ts-z1Total;
+
+    // Doctor-level override UI — mirrors global mode
+    const isRatio = _floorMode==='ratio';
+    const hasOverride = isRatio
+      ? (d.m2r!=null||d.m3r!=null||d.m1r!=null)
+      : (d.m2s!=null||d.m3s!=null||d.m1s!=null);
+
+    const overrideLabel = hasOverride
+      ? `<span style="font-size:10px;color:var(--m3);margin-left:6px;">● overridden</span>
+         <span class="reset-link" onclick="resetDocFloor(${i})">Reset to global</span>`
+      : `<span class="inherited-tag">global</span>`;
+
+    let overrideInputs = '';
+    if(isRatio) {
+      const r2 = d.m2r!=null ? d.m2r : iv('gM2r');
+      const r3 = d.m3r!=null ? d.m3r : iv('gM3r');
+      const r1 = d.m1r!=null ? d.m1r : iv('gM1r');
+      const rt = r2+r3+r1;
+      const scaled = normalizeLph(r2, r3, r1, d.lph||iv('gLph'));
+      const lphDoc = d.lph||iv('gLph');
+      const lphWarn = rt!==lphDoc
+        ? `<span style="color:var(--ov);margin-left:6px;">⚠ ratio sum ${rt} ≠ lph ${lphDoc} — will normalize</span>`
+        : `<span style="color:var(--m2);margin-left:6px;">✓ sum=lph</span>`;
+      const previewTxt = rt>0
+        ? `→ Zone 1 (${z1Total} slots): M2=${fs.m2} M3=${fs.m3} M1=${fs.m1} · deal/hr: M2=${scaled.m2} M3=${scaled.m3} M1=${scaled.m1}${lphWarn}`
+        : '';
+      overrideInputs = `
+        <div class="g g3" style="margin-bottom:6px;">
+          <div class="fld"><label style="color:var(--m2)">M2 ratio</label>
+            <input type="number" id="dr${i}m2r" value="${r2}" min="0" max="99"
+              oninput="docs[${i}].m2r=this.value!==''?parseInt(this.value):null;updateDocPreview(${i})"></div>
+          <div class="fld"><label style="color:var(--m3)">M3 ratio</label>
+            <input type="number" id="dr${i}m3r" value="${r3}" min="0" max="99"
+              oninput="docs[${i}].m3r=this.value!==''?parseInt(this.value):null;updateDocPreview(${i})"></div>
+          <div class="fld"><label style="color:var(--m1)">M1 ratio</label>
+            <input type="number" id="dr${i}m1r" value="${r1}" min="0" max="99"
+              oninput="docs[${i}].m1r=this.value!==''?parseInt(this.value):null;updateDocPreview(${i})"></div>
+        </div>
+        <div id="dr${i}preview" style="font-size:10px;font-family:'DM Mono',monospace;color:var(--mut);">${previewTxt}</div>`;
+    } else {
+      const s2 = d.m2s!=null ? d.m2s : iv('gM2s');
+      const s3 = d.m3s!=null ? d.m3s : iv('gM3s');
+      const s1 = d.m1s!=null ? d.m1s : iv('gM1s');
+      const sumS=s2+s3+s1;
+      const ok = sumS<=z1Total;
+      overrideInputs = `
+        <div class="g g3" style="margin-bottom:6px;">
+          <div class="fld"><label style="color:var(--m2)">M2 min slots</label>
+            <input type="number" id="dr${i}m2s" value="${s2}" min="0" max="999"
+              oninput="docs[${i}].m2s=this.value!==''?parseInt(this.value):null;updateDocPreview(${i})"></div>
+          <div class="fld"><label style="color:var(--m3)">M3 min slots</label>
+            <input type="number" id="dr${i}m3s" value="${s3}" min="0" max="999"
+              oninput="docs[${i}].m3s=this.value!==''?parseInt(this.value):null;updateDocPreview(${i})"></div>
+          <div class="fld"><label style="color:var(--m1)">M1 min slots</label>
+            <input type="number" id="dr${i}m1s" value="${s1}" min="0" max="999"
+              oninput="docs[${i}].m1s=this.value!==''?parseInt(this.value):null;updateDocPreview(${i})"></div>
+        </div>
+        <div id="dr${i}preview" style="font-size:10px;font-family:'DM Mono',monospace;color:${ok?'var(--mut)':'var(--ov)'};">
+          sum=${sumS} · Zone 1=${z1Total} slots ${ok?'✓':'⚠ exceeds Zone 1 capacity'}
+        </div>`;
+    }
+
+    return `
+    <div style="background:var(--s2);border:1px solid var(--b1);border-radius:9px;padding:13px;margin-bottom:9px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:11px;">
+        <input class="dname" value="${d.name}" onchange="docs[${i}].name=this.value;renderBuckets()">
+        ${docs.length>1?`<button class="btn btn-sm btn-del" onclick="rmDoc(${i})">Remove</button>`:''}
+      </div>
+      <div class="g g5">
+        <div class="fld"><label>Start time</label><input type="time" value="${d.start}" onchange="docs[${i}].start=this.value"></div>
+        <div class="fld"><label>Work hours</label><input type="number" value="${d.workH}" min="1" max="24" step=".5" onchange="docs[${i}].workH=parseFloat(this.value)||8;renderDocs();renderCapWarn()"></div>
+        <div class="fld"><label>Break hours</label><input type="number" value="${d.breakH}" min="0" max="12" step=".5" onchange="docs[${i}].breakH=parseFloat(this.value)||0;renderDocs();renderCapWarn()"></div>
+        <div class="fld"><label>Max leads/hr</label><input type="number" value="${d.lph}" min="1" max="60" onchange="docs[${i}].lph=parseInt(this.value)||5;docs[${i}]._lphOvr=true;renderDocs();renderCapWarn()"></div>
+        <div style="background:var(--s3);border-radius:6px;padding:8px;font-size:10px;font-family:'DM Mono',monospace;line-height:1.7;color:var(--mut);">
+          slots:<span style="color:var(--txt)">${ts}</span> hrs:<span style="color:var(--txt)">${numH}</span><br>
+          Z1=<span style="color:#818cf8">${z1Total}</span> Z2=<span style="color:var(--m2)">${z2slots}</span>
+        </div>
+      </div>
+      <div class="doc-floor-override">
+        <div style="display:flex;align-items:center;margin-bottom:10px;">
+          <span style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--mut);">Zone 1 floor — ${isRatio?'Ratio':'Min Slots'} mode</span>
+          ${overrideLabel}
+        </div>
+        ${overrideInputs}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function applyAllSettings() {
+  const start = $('allStart')?.value||'09:00';
+  const workH = parseFloat($('allWorkH')?.value)||8;
+  const breakH= parseFloat($('allBreakH')?.value)||1;
+  const lph   = parseInt($('allLph')?.value)||5;
+  docs.forEach(d=>{
+    d.start=start; d.workH=workH; d.breakH=breakH;
+    d.lph=lph; d._lphOvr=true;
+  });
+  renderDocs(); renderBuckets(); renderCapWarn();
+}
+
+function importFromManual() {
+  // Pull the "apply to all" template values from manual tab
+  const start = $('allStart')?.value || docs[0]?.start || '09:00';
+  const workH = parseFloat($('allWorkH')?.value)||docs[0]?.workH||8;
+  const breakH= parseFloat($('allBreakH')?.value)||docs[0]?.breakH||1;
+  if($('lcStart'))  $('lcStart').value  = start;
+  if($('lcWorkH'))  $('lcWorkH').value  = workH;
+  if($('lcBreakH')) $('lcBreakH').value = breakH;
+  updateLcQueuePreview();
+  // Show confirmation
+  const btn = event.target;
+  const orig = btn.textContent;
+  btn.textContent='✓ Imported';
+  btn.style.color='var(--m2)';
+  setTimeout(()=>{btn.textContent=orig;btn.style.color='';},1500);
+}
+
+function lcSetupValidation() {
+  // Step 1: Reset manual docs to 5 equal doctors
+  const lph = iv('gLph')||5;
+  docs = [
+    {id:1,name:'Doctor A',start:'09:00',workH:8,breakH:1,lph,m2r:null,m3r:null,m1r:null,m2s:null,m3s:null,m1s:null,_lphOvr:false},
+    {id:2,name:'Doctor B',start:'09:00',workH:8,breakH:1,lph,m2r:null,m3r:null,m1r:null,m2s:null,m3s:null,m1s:null,_lphOvr:false},
+    {id:3,name:'Doctor C',start:'09:00',workH:8,breakH:1,lph,m2r:null,m3r:null,m1r:null,m2s:null,m3s:null,m1s:null,_lphOvr:false},
+    {id:4,name:'Doctor D',start:'09:00',workH:8,breakH:1,lph,m2r:null,m3r:null,m1r:null,m2s:null,m3s:null,m1s:null,_lphOvr:false},
+    {id:5,name:'Doctor E',start:'09:00',workH:8,breakH:1,lph,m2r:null,m3r:null,m1r:null,m2s:null,m3s:null,m1s:null,_lphOvr:false},
+  ];
+  // Step 2: Clear CSV doctors so manual docs are used
+  csvDocs = [];
+  // Step 3: Set lifecycle schedule defaults to match
+  if($('lcWorkH'))  $('lcWorkH').value  = 8;
+  if($('lcBreakH')) $('lcBreakH').value = 1;
+  if($('lcStart'))  $('lcStart').value  = '09:00';
+  // Step 4: Set funnel to 50/day
+  if($('lcBase')) $('lcBase').value = 50;
+  lcFunnel = new Array(90).fill(50);
+  // Step 5: Update all UIs
+  renderDocs(); renderBuckets(); renderCapWarn();
+  renderLcFunnelGrid(); updateLcQueuePreview(); updateLcGlobalSummary();
+  // Confirm
+  alert('Validation mode set:\n• 5 equal doctors (8hr work, 1hr break, 09:00 start, lph='+lph+')\n• 50 acquisitions/day = 10 per doctor\n• Day 1-40: M1=10/doctor\n• Day 41-80: M1=10 + M2=10/doctor\n• Day 81-90: M1=10 + M2=10 + M3=10/doctor\nNow run the simulation.');
+}
+
+function resetDocFloor(i) {
+  docs[i].m2r=null; docs[i].m3r=null; docs[i].m1r=null;
+  docs[i].m2s=null; docs[i].m3s=null; docs[i].m1s=null;
+  renderDocs();
+}
+
+function updateDocPreview(i) {
+  const d = docs[i];
+  const as = fv('gAs');
+  const ts = totSlots(d, as);
+  const z1Total = Math.floor(ts * iv('z1pct') / 100);
+  const fs = getDocFloorSlots(d, z1Total);
+  const prev = $(`dr${i}preview`);
+  if(!prev) return;
+
+  if(_floorMode==='ratio'){
+    const r2 = d.m2r!=null?d.m2r:iv('gM2r');
+    const r3 = d.m3r!=null?d.m3r:iv('gM3r');
+    const r1 = d.m1r!=null?d.m1r:iv('gM1r');
+    const rt = r2+r3+r1;
+    const lphDoc = d.lph||iv('gLph');
+    const scaled = normalizeLph(r2,r3,r1,lphDoc);
+    const lphWarn = rt!==lphDoc
+      ? `<span style="color:var(--ov);margin-left:6px;">⚠ ratio sum ${rt} ≠ lph ${lphDoc} — will normalize</span>`
+      : `<span style="color:var(--m2);margin-left:6px;">✓ sum=lph</span>`;
+    prev.innerHTML = rt>0
+      ? `→ Zone 1 (${z1Total} slots): M2=${fs.m2} M3=${fs.m3} M1=${fs.m1} · deal/hr: M2=${scaled.m2} M3=${scaled.m3} M1=${scaled.m1}${lphWarn}`
+      : '';
+  } else {
+    const s2=d.m2s!=null?d.m2s:iv('gM2s');
+    const s3=d.m3s!=null?d.m3s:iv('gM3s');
+    const s1=d.m1s!=null?d.m1s:iv('gM1s');
+    const sumS=s2+s3+s1;
+    const ok=sumS<=z1Total;
+    prev.style.color = ok?'var(--mut)':'var(--ov)';
+    prev.textContent = `sum=${sumS} · Zone 1=${z1Total} slots ${ok?'✓':'⚠ exceeds Zone 1 capacity'}`;
+  }
+}
+
+function addDoc() {
+  if (docs.length>=10) return;
+  docs.push({id:Date.now(),name:`Doctor ${String.fromCharCode(65+docs.length)}`,start:'09:00',workH:8,breakH:1,lph:iv('gLph'),
+    m2r:null,m3r:null,m1r:null, m2s:null,m3s:null,m1s:null, _lphOvr:false});
+  renderDocs(); renderBuckets();
+}
+function rmDoc(i) { docs.splice(i,1); renderDocs(); renderBuckets(); }
+function copyLph() { const l=iv('gLph'); docs.forEach(d=>{d.lph=l;d._lphOvr=false;}); renderDocs(); }
+
+
+// ═══════════════ DAY BUCKETS ═══════════════
+function renderBuckets() {
+  const simD=iv('gDays')||5, c=$('dayBuckets');
+  if(!c) return;
+  const prev={};
+  for(let d=1;d<=14;d++){
+    const e=$(`b${d}m1`); if(e) prev[`b${d}m1`]=e.value;
+    docs.forEach(doc=>{['m2','m3'].forEach(t=>{const e=$(`b${d}${t}${doc.id}`);if(e) prev[`b${d}${t}${doc.id}`]=e.value;});});
+  }
+  let html='';
+  for(let d=1;d<=simD;d++){
+    const pm1=prev[`b${d}m1`]!==undefined?prev[`b${d}m1`]:(d===1?20:'');
+    html+=`
+    <div style="background:var(--s2);border:1px solid var(--b1);border-radius:9px;padding:14px;margin-bottom:10px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+        <span style="font-size:13px;font-weight:600;">Day ${d}</span>
+        <span style="font-size:10px;color:var(--mut);font-family:'DM Mono',monospace;" id="bt${d}">—</span>
+      </div>
+      <div class="fld" style="margin-bottom:10px;">
+        <label style="color:var(--m1)">M1 leads (global pool)</label>
+        <input type="number" id="b${d}m1" value="${pm1}" min="0" max="9999" placeholder="0" oninput="updTot(${d})">
+      </div>
+      <div style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--mut);margin-bottom:8px;">M2 & M3 per doctor (sticky)</div>
+      <div style="display:grid;grid-template-columns:160px ${docs.map(()=>'64px 64px').join(' ')};gap:6px;align-items:center;margin-bottom:6px;">
+        <span style="font-size:10px;color:var(--mut);">Doctor</span>
+        ${docs.map(doc=>`<span style="font-size:10px;color:var(--m2);text-align:center;">M2</span><span style="font-size:10px;color:var(--m3);text-align:center;">M3</span>`).join('')}
+      </div>
+      ${docs.map(doc=>{
+        const pm2=prev[`b${d}m2${doc.id}`]!==undefined?prev[`b${d}m2${doc.id}`]:(d===1?8:'');
+        const pm3=prev[`b${d}m3${doc.id}`]!==undefined?prev[`b${d}m3${doc.id}`]:(d===1?8:'');
+        return `<div style="display:grid;grid-template-columns:160px ${docs.map(()=>'64px 64px').join(' ')};gap:6px;align-items:center;margin-bottom:4px;">
+          <span style="font-size:12px;font-weight:500;">${doc.name}</span>
+          <input type="number" id="b${d}m2${doc.id}" value="${pm2}" min="0" max="9999" placeholder="0" oninput="updTot(${d})" style="text-align:center;padding:6px 4px;">
+          <input type="number" id="b${d}m3${doc.id}" value="${pm3}" min="0" max="9999" placeholder="0" oninput="updTot(${d})" style="text-align:center;padding:6px 4px;">
+        </div>`;
+      }).join('')}
+    </div>`;
+  }
+  c.innerHTML=html;
+  for(let d=1;d<=simD;d++) updTot(d);
+  renderCapWarn();
+}
+function updTot(d) {
+  const m1=parseInt($(`b${d}m1`)?.value||0);
+  let m2=0,m3=0;
+  docs.forEach(doc=>{m2+=parseInt($(`b${d}m2${doc.id}`)?.value||0);m3+=parseInt($(`b${d}m3${doc.id}`)?.value||0);});
+  const e=$(`bt${d}`); if(e) e.textContent=`M2:${m2} M3:${m3} M1:${m1} · total:${m1+m2+m3}`;
+}
+function getBucket(d) {
+  const m1=parseInt($(`b${d}m1`)?.value||0);
+  const docM2={},docM3={};
+  docs.forEach(doc=>{docM2[doc.id]=parseInt($(`b${d}m2${doc.id}`)?.value||0);docM3[doc.id]=parseInt($(`b${d}m3${doc.id}`)?.value||0);});
+  return{m1,m2:Object.values(docM2).reduce((a,b)=>a+b,0),m3:Object.values(docM3).reduce((a,b)=>a+b,0),docM2,docM3};
+}
+function renderCapWarn() {
+  const as=fv('gAs');
+  const b=getBucket(1);
+  const msgs=[];
+  docs.forEach(doc=>{
+    const ts=totSlots(doc,as), numH=Math.ceil(ts/sph(as));
+    const z1Total=Math.floor(ts*iv('z1pct')/100);
+    const fs=getDocFloorSlots(doc, z1Total);
+    // Warn if min slots mode and sum exceeds z1Total
+    if(_floorMode==='minslots'){
+      const s2=doc.m2s!=null?doc.m2s:iv('gM2s');
+      const s3=doc.m3s!=null?doc.m3s:iv('gM3s');
+      const s1=doc.m1s!=null?doc.m1s:iv('gM1s');
+      if(s2+s3+s1>z1Total) msgs.push(`${doc.name}: min slots sum (${s2+s3+s1}) exceeds Zone 1 capacity (${z1Total} slots)`);
+    }
+    if((b.docM2[doc.id]||0)>fs.m2*3) msgs.push(`${doc.name}: M2 queue (${b.docM2[doc.id]}) far exceeds Zone 1 floor (${fs.m2} slots)`);
+  });
+  const w=$('capWarn'); if(!w) return;
+  if(msgs.length) w.innerHTML=`<div class="warn">${msgs.join('<br>')}</div>`;
+  else w.innerHTML='';
+}
+
+
+// ═══════════════ NORMALIZE LPH (global) ═══════════════
+function normalizeLph(m2r, m3r, m1r, lph) {
+  if(m2r+m3r+m1r <= lph) return {m2:m2r, m3:m3r, m1:m1r};
+  const scale = lph / (m2r+m3r+m1r);
+  let m2n = m2r>0 ? Math.max(1, Math.floor(m2r*scale)) : 0;
+  let m3n = m3r>0 ? Math.max(1, Math.floor(m3r*scale)) : 0;
+  let m1n = m1r>0 ? Math.max(1, Math.floor(m1r*scale)) : 0;
+  let rem = lph - m2n - m3n - m1n;
+  if(rem>0 && m2r>m2n){ const add=Math.min(rem,m2r-m2n); m2n+=add; rem-=add; }
+  if(rem>0 && m3r>m3n){ const add=Math.min(rem,m3r-m3n); m3n+=add; rem-=add; }
+  return {m2:m2n, m3:m3n, m1:m1n};
+}
+
+// ═══════════════ CORE ALGORITHM ═══════════════
+function scheduleDay(states, fifoM2, fifoM3, fifoM1, as, m1d, m2d, m3d) {
+  const SPH=sph(as);
+  const S1=sfl(m1d,as), S2=sfl(m2d,as), S3=sfl(m3d,as);
+
+  // Reset state
+  states.forEach(st=>{
+    const ts=totSlots(st.doc,as), numH=Math.ceil(ts/SPH);
+    st.slots=new Array(ts).fill(null);
+    st.allocated={m1:0,m2:0,m3:0};
+    st.slotsUsed={m1:0,m2:0,m3:0};
+    st.allocZ1={m1:0,m2:0,m3:0};
+    st.allocZ2={m1:0,m2:0,m3:0};
+    st.hourLeads=new Array(numH).fill(0);
+    st.numH=numH;
+  });
+
+  const numHours=Math.max(...states.map(st=>st.numH));
+
+  // ── PLACEMENT (lph-capped per hour) ──
+  function place(st, type, sc, hour) {
+    if(st.hourLeads[hour] >= st.doc.lph) return false;
+    const base=hour*SPH, end=Math.min(base+SPH, st.slots.length);
+    for(let pos=base; pos<=end-sc; pos++){
+      let free=true;
+      for(let j=0;j<sc;j++) if(st.slots[pos+j]!==null){free=false;break;}
+      if(free){
+        for(let j=0;j<sc;j++) st.slots[pos+j]=type;
+        st.allocated[type]++;
+        st.slotsUsed[type]+=sc;
+        st.hourLeads[hour]++;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // Normalize raw per-hour lead counts to fit within lph — defined inside for closure access
+  function normalizeLph(m2r, m3r, m1r, lph) {
+    if(m2r+m3r+m1r <= lph) return {m2:m2r, m3:m3r, m1:m1r};
+    const scale = lph / (m2r+m3r+m1r);
+    let m2n = m2r>0 ? Math.max(1, Math.floor(m2r*scale)) : 0;
+    let m3n = m3r>0 ? Math.max(1, Math.floor(m3r*scale)) : 0;
+    let m1n = m1r>0 ? Math.max(1, Math.floor(m1r*scale)) : 0;
+    // Give remainder to M2 first (highest priority), then M3
+    let rem = lph - m2n - m3n - m1n;
+    if(rem>0 && m2r>m2n){ const add=Math.min(rem,m2r-m2n); m2n+=add; rem-=add; }
+    if(rem>0 && m3r>m3n){ const add=Math.min(rem,m3r-m3n); m3n+=add; rem-=add; }
+    return {m2:m2n, m3:m3n, m1:m1n};
+  }
+
+  // ── ZONE 1 ──
+  // Day budget = Zone1% of doctor's slots split by ratio. This is the fence.
+  //
+  // VERTICAL: build a type sequence from ratio e.g. [m2,m2,m3,m3,m1]
+  //   then assign one type per hour cycling through the sequence.
+  //   Each hour gets ONE type's full allocation (as many as lph allows).
+  //   Cycle repeats until day budgets exhausted.
+  //   H1→M2, H2→M2, H3→M3, H4→M3, H5→M1, H6→M2, H7→M2 ...
+  //
+  // HORIZONTAL: each hour gets ratio-proportioned leads side by side.
+  //   M2/M3: per doctor (sticky) — s2 M2 and s3 M3 per hour per doctor.
+  //   M1: global pool distributed hour-first across all doctors:
+  //     H1→D1 s1 M1, H1→D2 s1 M1, H1→D3 s1 M1, then H2→D1, H2→D2...
+  //
+  // VERTICAL:
+  //   M2/M3: per doctor (sticky) — H1=M2,H2=M2,H3=M3... one per hour per type sequence.
+  //   M1: global pool distributed one per doctor per hour:
+  //     H1→D1 1 M1, H1→D2 1 M1, H1→D3 1 M1, then H2→D1, H2→D2...
+  //
+
+  // ── ZONE 1 PHASE 1: M2 + M3 per doctor (sticky) ──
+  states.forEach(st=>{
+    const ts      = totSlots(st.doc, as);
+    const numH    = st.numH;
+    const lph     = st.doc.lph;
+    const z1Total = Math.floor(ts * iv('z1pct') / 100);
+    const fs      = getDocFloorSlots(st.doc, z1Total);
+
+    const qM2 = fifoM2[st.doc.id] || [];
+    const qM3 = fifoM3[st.doc.id] || [];
+    let m2p=0, m3p=0;
+    // Convert slot budgets → lead budgets (key fix: budget was in slots but decremented per lead)
+    let m2dayBud = Math.floor(fs.m2 / S2); // max M2 leads Zone 1 can place
+    let m3dayBud = Math.floor(fs.m3 / S3); // max M3 leads Zone 1 can place
+
+    const r2 = (_floorMode==='ratio') ? (st.doc.m2r!=null?st.doc.m2r:iv('gM2r')) : 1;
+    const r3 = (_floorMode==='ratio') ? (st.doc.m3r!=null?st.doc.m3r:iv('gM3r')) : 1;
+    const r1 = (_floorMode==='ratio') ? (st.doc.m1r!=null?st.doc.m1r:iv('gM1r')) : 1;
+    const rSum = (r2+r3+r1)||1;
+
+    if(_floorMode==='ratio' && _distMode==='vertical'){
+      // Vertical M2/M3: sequence [m2,m2,m3,m3] — one per hour cycling
+      // Store full seq and seqIdx so Phase 2 M1 continues the same sequence
+      const typeSeq = [];
+      for(let i=0;i<r2;i++) typeSeq.push('m2');
+      for(let i=0;i<r3;i++) typeSeq.push('m3');
+      const seqLen = typeSeq.length;
+      if(seqLen > 0){
+        let seqIdx=0, anyMore=true;
+        while(anyMore){
+          anyMore=false;
+          for(let h=0; h<numH; h++){
+            if(m2dayBud<=0 && m3dayBud<=0) break;
+            let skips=0;
+            while(skips<seqLen){
+              const t=typeSeq[seqIdx%seqLen];
+              const budOk=t==='m2'?m2dayBud>0:m3dayBud>0;
+              const qOk=t==='m2'?m2p<qM2.length:m3p<qM3.length;
+              if(budOk&&qOk) break;
+              seqIdx++;skips++;
+            }
+            if(skips===seqLen) break;
+            const type=typeSeq[seqIdx%seqLen];
+            if(type==='m2' && place(st,'m2',S2,h)){ m2p++; m2dayBud--; anyMore=true; }
+            else if(type==='m3' && place(st,'m3',S3,h)){ m3p++; m3dayBud--; anyMore=true; }
+            seqIdx++;
+          }
+        }
+        // Store seqIdx so Phase 2 M1 continues exactly where M2/M3 left off in sequence
+        st._vertSeqIdx = seqIdx;
+      } else {
+        st._vertSeqIdx = 0;
+      }
+      // Build full sequence including M1 for Phase 2 reference
+      const fullSeq=[];
+      for(let i=0;i<r2;i++) fullSeq.push('m2');
+      for(let i=0;i<r3;i++) fullSeq.push('m3');
+      for(let i=0;i<r1;i++) fullSeq.push('m1');
+      st._vertFullSeq = fullSeq;
+    } else {
+      // Horizontal M2/M3: ratio-shaped per hour
+      const sc = normalizeLph(r2,r3,r1,lph);
+      const s2=sc.m2, s3=sc.m3;
+      for(let h=0; h<numH; h++){
+        let p=0; while(p<s2 && m2dayBud>0 && m2p<qM2.length && place(st,'m2',S2,h)){ m2p++; m2dayBud--; p++; }
+        p=0;    while(p<s3 && m3dayBud>0 && m3p<qM3.length && place(st,'m3',S3,h)){ m3p++; m3dayBud--; p++; }
+      }
+    }
+
+    st.allocZ1.m2=m2p; fifoM2[st.doc.id]=qM2.slice(m2p);
+    st.allocZ1.m3=m3p; fifoM3[st.doc.id]=qM3.slice(m3p);
+    // M1 budget in leads for Phase 2
+    st._m1dayBud = Math.floor(fs.m1 / S1);
+    st._r1=r1; st._r2=r2; st._r3=r3;
+  });
+
+  // ── ZONE 1 PHASE 2: M1 global pool ──
+  // Budget = floor(fs.m1 / S1) leads = exact Zone 1 slot allocation converted to leads
+  // Horizontal: for each hour across all doctors, place up to sc.m1 M1 per doctor
+  // Vertical  : one M1 per doctor per hour cycling until budget exhausted
+  {
+    let m1qi=0;
+    if(_distMode==='vertical' && _floorMode==='ratio'){
+      // Vertical M1: continue the typeSeq from where Phase 1 left off.
+      // Each doctor has its own seqIdx. M1 goes to the hour designated by the sequence.
+      // Outer while cycles through hours; within each hour, each doctor checks if
+      // the current sequence position is 'm1' and places if so.
+      let anyMore=true;
+      while(anyMore && m1qi<fifoM1.length){
+        anyMore=false;
+        for(let h=0; h<numHours; h++){
+          for(const st of states){
+            if(m1qi>=fifoM1.length) break;
+            if(st._m1dayBud<=0) continue;
+            const seq=st._vertFullSeq||[];
+            const seqLen=seq.length;
+            if(seqLen===0){ // no full seq (e.g. r1=0) — skip
+              continue;
+            }
+            // Find next 'm1' position from current seqIdx
+            let skips=0;
+            while(skips<seqLen && seq[(st._vertSeqIdx+skips)%seqLen]!=='m1') skips++;
+            if(skips===seqLen) continue; // no m1 in sequence
+            // Only place if we're at the right hour in the cycle
+            // The hour index within a seq cycle = seqIdx % (numHours in pattern)
+            // Simpler: just try to place — the hourLeads check prevents stacking
+            // But we must only place in hours the sequence designates for M1.
+            // Track which hour we're targeting based on seqIdx
+            const targetType = seq[st._vertSeqIdx % seqLen];
+            if(targetType === 'm1' && place(st,'m1',S1,h)){
+              m1qi++; st._m1dayBud--; st.allocZ1.m1++;
+              st._vertSeqIdx++; anyMore=true;
+            } else if(targetType !== 'm1'){
+              // Skip this hour for M1 — sequence says it belongs to M2/M3
+              st._vertSeqIdx++;
+            }
+          }
+        }
+      }
+    } else {
+      // Horizontal: hour-first across all doctors, ratio-shaped per hour
+      for(let h=0; h<numHours && m1qi<fifoM1.length; h++){
+        for(const st of states){
+          if(m1qi>=fifoM1.length) break;
+          const sc=normalizeLph(st._r2,st._r3,st._r1,st.doc.lph);
+          const s1h=sc.m1;
+          let placed=0;
+          while(placed<s1h && st._m1dayBud>0 && m1qi<fifoM1.length && place(st,'m1',S1,h)){
+            m1qi++; placed++; st._m1dayBud--; st.allocZ1.m1++;
+          }
+        }
+      }
+    }
+    fifoM1.splice(0, m1qi);
+  }
+
+  // ── ZONE 2: remaining lph capacity, M2→M3→M1 priority ──
+  // Vertical: one lead per hour per pass cycling H1→Hn until queue empty.
+  // Zone 2: M2 per doctor
+  states.forEach(st=>{
+    const q=fifoM2[st.doc.id]||[]; let p=0,anyP=true;
+    while(anyP&&p<q.length){anyP=false;for(let h=0;h<numHours&&p<q.length;h++) if(place(st,'m2',S2,h)){p++;anyP=true;}}
+    st.allocZ2.m2=p; fifoM2[st.doc.id]=q.slice(p);
+  });
+  // Zone 2: M3 per doctor
+  states.forEach(st=>{
+    const q=fifoM3[st.doc.id]||[]; let p=0,anyP=true;
+    while(anyP&&p<q.length){anyP=false;for(let h=0;h<numHours&&p<q.length;h++) if(place(st,'m3',S3,h)){p++;anyP=true;}}
+    st.allocZ2.m3=p; fifoM3[st.doc.id]=q.slice(p);
+  });
+  // Zone 2: M1 — doctor-first vertical
+  // Each doctor gets M1 spread across their hours: D1H1, D1H2...D1Hn, D2H1, D2H2...
+  // One per hour per pass per doctor, cycling until fifoM1 exhausted
+  let m1anyP=true;
+  while(m1anyP && fifoM1.length>0){
+    m1anyP=false;
+    for(const st of states){
+      for(let h=0; h<numHours && fifoM1.length>0; h++){
+        if(place(st,'m1',S1,h)){ fifoM1.shift(); st.allocZ2.m1++; m1anyP=true; }
+      }
+    }
+  }
+
+  // Compile results
+  return states.map(st=>{
+    const ts=st.slots.length, SPH2=SPH;
+    const used=st.slotsUsed.m1+st.slotsUsed.m2+st.slotsUsed.m3;
+    const total=st.allocated.m1+st.allocated.m2+st.allocated.m3;
+    const timeUtil=ts>0?Math.round(used/ts*100):0;
+    const leadUtil=st.numH*st.doc.lph>0?Math.round(total/(st.numH*st.doc.lph)*100):0;
+
+    // Hourly breakdown
+    const hourly=[];
+    for(let h=0;h<st.numH;h++){
+      const base=h*SPH2, end=Math.min(base+SPH2,ts);
+      const hb={m2:0,m3:0,m1:0,empty:0};
+      let i=base;
+      while(i<end){
+        const v=st.slots[i]; if(!v){hb.empty++;i++;continue;}
+        let run=1; while(i+run<end&&st.slots[i+run]===v) run++;
+        const sc=v==='m1'?S1:v==='m2'?S2:S3;
+        hb[v]+=Math.round(run/sc); i+=run;
+      }
+      hb.time=m2t(t2m(st.doc.start)+h*60);
+      hb.sih=end-base;
+      hourly.push(hb);
+    }
+
+    // Gantt blocks
+    const blocks=[], leadN={m1:0,m2:0,m3:0}; let ii=0;
+    const dayStart=t2m(st.doc.start);
+    while(ii<ts){
+      const type=st.slots[ii]; if(!type){ii++;continue;}
+      let run=1; while(ii+run<ts&&st.slots[ii+run]===type) run++;
+      leadN[type]++;
+      blocks.push({type,startMin:dayStart+ii*fv('gAs'),endMin:dayStart+(ii+run)*fv('gAs'),id:`${type.toUpperCase()}${String(leadN[type]).padStart(3,'0')}`});
+      ii+=run;
+    }
+
+    const z1Total = Math.floor(ts * iv('z1pct') / 100);
+    const floorSlots = getDocFloorSlots(st.doc, z1Total);
+
+    return{
+      docName:st.doc.name,startTime:st.doc.start,lph:st.doc.lph,
+      totalSlots:ts,usedSlots:used,totalLeads:total,
+      allocated:{...st.allocated},slotsUsed:{...st.slotsUsed},
+      allocZ1:{...st.allocZ1},allocZ2:{...st.allocZ2},
+      timeUtil,leadUtil,hourly,blocks,sph:SPH2,numH:st.numH,
+      floorSlots, zc:getZC(st.doc)
+    };
+  });
+}
+
+// ═══════════════ RUN ═══════════════
+function runSim() {
+  // Validate min-slots mode: check each doctor's sum ≤ their Zone 1 capacity
+  if(_floorMode==='minslots'){
+    const as=fv('gAs');
+    for(const doc of docs){
+      const ts=totSlots(doc,as);
+      const z1Total=Math.floor(ts*iv('z1pct')/100);
+      const s2=doc.m2s!=null?doc.m2s:iv('gM2s');
+      const s3=doc.m3s!=null?doc.m3s:iv('gM3s');
+      const s1=doc.m1s!=null?doc.m1s:iv('gM1s');
+      if(s2+s3+s1>z1Total){
+        alert(`${doc.name}: min slots sum (${s2+s3+s1}) exceeds Zone 1 capacity (${z1Total} slots). Please reduce.`);
+        return;
+      }
+    }
+  }
+  const as=fv('gAs'), simD=iv('gDays'), m1d=fv('gM1d'), m2d=fv('gM2d'), m3d=fv('gM3d');
+  const fifoM2={}, fifoM3={};
+  docs.forEach(d=>{fifoM2[d.id]=[];fifoM3[d.id]=[];});
+  let fifoM1=[];
+  const states=docs.map(d=>({doc:d}));
+  const allDays=[]; let lid=0;
+
+  for(let day=1;day<=simD;day++){
+    const b=getBucket(day);
+    for(let i=0;i<b.m1;i++) fifoM1.push({id:++lid,day});
+    docs.forEach(d=>{
+      for(let i=0;i<(b.docM2[d.id]||0);i++) fifoM2[d.id].push({id:++lid,day});
+      for(let i=0;i<(b.docM3[d.id]||0);i++) fifoM3[d.id].push({id:++lid,day});
+    });
+    const qB={m1:fifoM1.length,m2:Object.values(fifoM2).reduce((a,b)=>a+b.length,0),m3:Object.values(fifoM3).reduce((a,b)=>a+b.length,0)};
+    const dayDocs=scheduleDay(states,fifoM2,fifoM3,fifoM1,as,m1d,m2d,m3d);
+    const qA={m1:fifoM1.length,m2:Object.values(fifoM2).reduce((a,b)=>a+b.length,0),m3:Object.values(fifoM3).reduce((a,b)=>a+b.length,0)};
+    allDays.push({day,docs:dayDocs,qBefore:qB,qAfter:qA,added:{m1:b.m1,m2:b.m2,m3:b.m3}});
+  }
+  renderResults(allDays,{as,m1d,m2d,m3d});
+}
+
+// ═══════════════ RENDER RESULTS ═══════════════
+let _days=null, _meta=null, _activeDay=0, _resultsTarget='results';
+function renderResults(allDays,meta,target='results'){
+  _days=allDays; _meta=meta; _activeDay=0; _resultsTarget=target;
+  buildResults();
+}
+
+function buildResults(){
+  const allDays=_days, meta=_meta;
+  const S1=sfl(meta.m1d,meta.as),S2=sfl(meta.m2d,meta.as),S3=sfl(meta.m3d,meta.as);
+  let totAlloc={m1:0,m2:0,m3:0},totIn={m1:0,m2:0,m3:0},totZ1={m1:0,m2:0,m3:0},totZ2={m1:0,m2:0,m3:0};
+  let sumTU=0,sumLU=0,cnt=0;
+  allDays.forEach(d=>{
+    totIn.m1+=d.added.m1;totIn.m2+=d.added.m2;totIn.m3+=d.added.m3;
+    d.docs.forEach(doc=>{
+      ['m1','m2','m3'].forEach(t=>{totAlloc[t]+=doc.allocated[t];totZ1[t]+=doc.allocZ1[t];totZ2[t]+=doc.allocZ2[t];});
+      sumTU+=doc.timeUtil;sumLU+=doc.leadUtil;cnt++;
+    });
+  });
+  const lQ=allDays[allDays.length-1].qAfter;
+  const grand=totAlloc.m1+totAlloc.m2+totAlloc.m3;
+  const grandIn=totIn.m1+totIn.m2+totIn.m3;
+
+  let html='';
+
+  // Summary
+  html+=mkPanel('rs','📊','rgba(99,102,241,.15)','var(--m1)','Overall summary',true,`
+    <div class="mrow">
+      <div class="mc"><div class="ml">Total in</div><div class="mv">${grandIn}</div><div class="ms">${allDays.length} days</div></div>
+      <div class="mc"><div class="ml">Scheduled</div><div class="mv" style="color:var(--m2)">${grand}</div><div class="ms">${grandIn>0?Math.round(grand/grandIn*100):0}%</div></div>
+      <div class="mc"><div class="ml">Remaining</div><div class="mv" style="color:${lQ.m1+lQ.m2+lQ.m3>0?'var(--ov)':'var(--m2)'}">${lQ.m1+lQ.m2+lQ.m3}</div><div class="ms">FIFO → tomorrow</div></div>
+      <div class="mc"><div class="ml">Avg time util</div><div class="mv" style="color:${Math.round(sumTU/cnt)>=80?'var(--m2)':Math.round(sumTU/cnt)>=60?'var(--m3)':'var(--ov)'}">${Math.round(sumTU/cnt)}%</div></div>
+    </div>
+    <div class="sep"></div>
+    <div style="font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--mut);margin-bottom:8px;">Zone breakdown — all days</div>
+    <div class="mrow">
+      ${['m2','m3','m1'].map(t=>`
+        <div class="mc"><div class="ml">Z1 ${t.toUpperCase()}</div><div class="mv" style="color:var(--${t})">${totZ1[t]}</div><div class="ms">guaranteed</div></div>
+        <div class="mc"><div class="ml">Z2 ${t.toUpperCase()}</div><div class="mv" style="color:var(--${t})">${totZ2[t]}</div><div class="ms">dynamic</div></div>
+      `).join('')}
+    </div>
+    <div class="sep"></div>
+    ${['M2','M3','M1'].map((t,i)=>{const k=t.toLowerCase();const pct=totIn[k]>0?Math.round(totAlloc[k]/totIn[k]*100):0;const ov=lQ[k];
+      return `<div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
+        <div style="width:28px;font-size:11px;color:var(--${k});font-weight:600;">${t}</div>
+        <div style="flex:1;height:22px;background:var(--s3);border-radius:5px;overflow:hidden;">
+          <div style="height:100%;width:${pct}%;background:var(--${k});opacity:.7;border-radius:5px;display:flex;align-items:center;padding-left:8px;font-size:10px;font-family:'DM Mono',monospace;color:#fff;overflow:hidden;">${totAlloc[k]} scheduled</div>
+        </div>
+        <div style="font-size:11px;font-family:'DM Mono',monospace;color:var(--${k});width:36px;text-align:right;">${pct}%</div>
+        ${ov>0?`<span class="badge bov">${ov} OV</span>`:`<span class="badge bgood">✓</span>`}
+      </div>`;
+    }).join('')}
+  `);
+
+  // Day breakdown
+  const tabs=allDays.map((d,i)=>`<button class="dtab ${i===_activeDay?'active':''}" onclick="switchDay(${i})">Day ${d.day}</button>`).join('');
+  const bodies=allDays.map((d,di)=>`
+    <div id="db${di}" style="display:${di===_activeDay?'block':'none'}">
+      <div class="mrow">
+        <div class="mc"><div class="ml">Added</div><div class="mv">${d.added.m1+d.added.m2+d.added.m3}</div><div class="ms">M2:${d.added.m2} M3:${d.added.m3} M1:${d.added.m1}</div></div>
+        <div class="mc"><div class="ml">Queue start</div><div class="mv">${d.qBefore.m1+d.qBefore.m2+d.qBefore.m3}</div></div>
+        <div class="mc"><div class="ml">Scheduled</div><div class="mv" style="color:var(--m2)">${d.docs.reduce((s,x)=>s+x.totalLeads,0)}</div></div>
+        <div class="mc"><div class="ml">Queue end</div><div class="mv" style="color:${d.qAfter.m1+d.qAfter.m2+d.qAfter.m3>0?'var(--ov)':'var(--m2)'}">${d.qAfter.m1+d.qAfter.m2+d.qAfter.m3}</div><div class="ms">M2:${d.qAfter.m2} M3:${d.qAfter.m3} M1:${d.qAfter.m1}</div></div>
+      </div>
+      <div class="tw" style="margin-bottom:14px;">
+        <table><thead><tr>
+          <th>Doctor</th><th>Slots used</th>
+          <th class="r">Z1 M2</th><th class="r">Z1 M3</th><th class="r">Z1 M1</th>
+          <th class="r">Z2 M2</th><th class="r">Z2 M3</th><th class="r">Z2 M1</th>
+          <th class="r">Total</th><th>Time%</th><th>Lead%</th>
+        </tr></thead><tbody>
+          ${d.docs.map(doc=>{
+            const s2p=Math.round(doc.slotsUsed.m2/doc.totalSlots*100);
+            const s3p=Math.round(doc.slotsUsed.m3/doc.totalSlots*100);
+            const s1p=Math.round(doc.slotsUsed.m1/doc.totalSlots*100);
+            return `<tr>
+              <td class="n">${doc.docName}</td>
+              <td style="min-width:130px;">
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <div style="flex:1;height:7px;background:var(--s3);border-radius:3px;overflow:hidden;display:flex;">
+                    <div style="width:${s2p}%;background:var(--m2)"></div>
+                    <div style="width:${s3p}%;background:var(--m3)"></div>
+                    <div style="width:${s1p}%;background:var(--m1)"></div>
+                  </div>
+                  <span style="font-size:10px;color:var(--mut);">${doc.usedSlots}/${doc.totalSlots}</span>
+                </div>
+              </td>
+              <td class="r"><span class="badge bm2">${doc.allocZ1.m2}</span></td>
+              <td class="r"><span class="badge bm3">${doc.allocZ1.m3}</span></td>
+              <td class="r"><span class="badge bm1">${doc.allocZ1.m1}</span></td>
+              <td class="r"><span class="badge" style="background:rgba(16,185,129,.08);color:var(--m2)">${doc.allocZ2.m2}</span></td>
+              <td class="r"><span class="badge" style="background:rgba(245,158,11,.08);color:var(--m3)">${doc.allocZ2.m3}</span></td>
+              <td class="r"><span class="badge" style="background:rgba(99,102,241,.08);color:var(--m1)">${doc.allocZ2.m1}</span></td>
+              <td class="r" style="font-weight:600">${doc.totalLeads}</td>
+              <td><span class="badge ${doc.timeUtil>=80?'bgood':doc.timeUtil>=60?'bwarn':'bbad'}">${doc.timeUtil}%</span></td>
+              <td><span class="badge ${doc.leadUtil>=80?'bgood':doc.leadUtil>=60?'bwarn':'bbad'}">${doc.leadUtil}%</span></td>
+            </tr>`;
+          }).join('')}
+        </tbody></table>
+      </div>
+      <div style="font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--mut);margin-bottom:8px;">Hour grid</div>
+      <div class="legend">
+        <div class="li"><div class="ld" style="background:var(--m2)"></div>M2 (${meta.m2d}min)</div>
+        <div class="li"><div class="ld" style="background:var(--m3)"></div>M3 (${meta.m3d}min)</div>
+        <div class="li"><div class="ld" style="background:var(--m1)"></div>M1 (${meta.m1d}min)</div>
+        <div class="li"><div class="ld" style="background:var(--s3)"></div>empty</div>
+      </div>
+      ${d.docs.map(doc=>`
+        <div style="margin-bottom:16px;">
+          <div style="font-size:12px;font-weight:600;margin-bottom:4px;">${doc.docName}
+            <span style="color:var(--mut);font-weight:400;font-size:11px;">
+              Z1=${doc.zc.z1pct}% · floor M2=${doc.floorSlots.m2}sl M3=${doc.floorSlots.m3}sl M1=${doc.floorSlots.m1}sl · ${doc.lph} lph
+            </span>
+          </div>
+          <div class="hgrid">
+            ${doc.hourly.map((h,hi)=>{
+              const sih=h.sih;
+              const cells=[];
+              for(let x=0;x<h.m2;x++) cells.push({t:'m2',w:S2,sih});
+              for(let x=0;x<h.m3;x++) cells.push({t:'m3',w:S3,sih});
+              for(let x=0;x<h.m1;x++) cells.push({t:'m1',w:S1,sih});
+              const usedS=h.m2*S2+h.m3*S3+h.m1*S1;
+              if(sih-usedS>0) cells.push({t:null,w:sih-usedS,sih});
+              const cellsHTML=cells.map(c=>{
+                const pct=(c.w/c.sih*100).toFixed(2);
+                return `<div class="hcell ${c.t?'c'+c.t:'cempty'}" style="flex:0 0 ${pct}%;max-width:${pct}%">${c.t||''}</div>`;
+              }).join('');
+              const minsUsed=h.m2*meta.m2d+h.m3*meta.m3d+h.m1*meta.m1d;
+              return `<div class="hrow">
+                <div class="hlbl">${h.time}</div>
+                <div class="hcells">${cellsHTML}</div>
+                <div class="hstat">m2=${h.m2} m3=${h.m3} m1=${h.m1} · ${minsUsed}/60min</div>
+              </div>`;
+            }).join('')}
+          </div>
+        </div>`).join('')}
+      <div style="font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--mut);margin:14px 0 8px;">Gantt</div>
+      ${renderGantt(d.docs)}
+      ${(d.qAfter.m1+d.qAfter.m2+d.qAfter.m3)>0
+        ?`<div class="warn" style="margin-top:12px;">Overflow → M2:${d.qAfter.m2} M3:${d.qAfter.m3} M1:${d.qAfter.m1}</div>`
+        :`<div class="ok" style="margin-top:12px;">✓ All leads scheduled — no overflow today</div>`}
+    </div>
+  `).join('');
+
+  html+=mkPanel('rd','📅','rgba(245,158,11,.15)','var(--m3)','Day-by-day breakdown',true,`<div class="dtabs">${tabs}</div>${bodies}`);
+
+  html+=mkPanel('ro','⚠','rgba(239,68,68,.15)','var(--ov)','FIFO overflow tracker',false,`
+    <div class="tw" style="margin-top:10px;"><table>
+      <thead><tr><th>Day</th><th class="r">Q start</th><th class="r">+M2</th><th class="r">+M3</th><th class="r">+M1</th><th class="r">Scheduled</th><th class="r">Q end</th><th class="r">M2 OV</th><th class="r">M3 OV</th><th class="r">M1 OV</th></tr></thead>
+      <tbody>${allDays.map(d=>{
+        const qs=d.qBefore.m1+d.qBefore.m2+d.qBefore.m3;
+        const qe=d.qAfter.m1+d.qAfter.m2+d.qAfter.m3;
+        const sc=d.docs.reduce((s,x)=>s+x.totalLeads,0);
+        return `<tr><td>Day ${d.day}</td><td class="r">${qs}</td>
+          <td class="r"><span class="badge bm2">${d.added.m2}</span></td>
+          <td class="r"><span class="badge bm3">${d.added.m3}</span></td>
+          <td class="r"><span class="badge bm1">${d.added.m1}</span></td>
+          <td class="r" style="color:var(--m2);font-weight:600">${sc}</td>
+          <td class="r">${qe}</td>
+          <td class="r">${d.qAfter.m2>0?`<span class="badge bov">${d.qAfter.m2}</span>`:'-'}</td>
+          <td class="r">${d.qAfter.m3>0?`<span class="badge bov">${d.qAfter.m3}</span>`:'-'}</td>
+          <td class="r">${d.qAfter.m1>0?`<span class="badge bov">${d.qAfter.m1}</span>`:'-'}</td>
+        </tr>`;
+      }).join('')}</tbody>
+    </table></div>`);
+
+  $(_resultsTarget).innerHTML=html;
+}
+
+function renderGantt(docList){
+  if(!docList||!docList.length) return '';
+  let minT=Infinity, maxT=-Infinity;
+  docList.forEach(doc=>{
+    const sm=t2m(doc.startTime), netH=doc.totalSlots/doc.sph;
+    minT=Math.min(minT,sm); maxT=Math.max(maxT,sm+netH*60);
+  });
+  const span=maxT-minT; if(span<=0) return '';
+  const ticks=[];
+  for(let t=Math.floor(minT/60)*60;t<=maxT;t+=60) ticks.push({label:m2t(t),pct:((t-minT)/span*100).toFixed(2)});
+  const axisHTML=ticks.map(t=>`<div style="position:absolute;left:${t.pct}%;transform:translateX(-50%);font-size:9px;color:var(--mut);font-family:'DM Mono',monospace;border-left:1px solid var(--b1);padding-left:3px;">${t.label}</div>`).join('');
+  const rowsHTML=docList.map(doc=>{
+    const bars=doc.blocks.map(b=>{
+      const left=((b.startMin-minT)/span*100).toFixed(3);
+      const width=((b.endMin-b.startMin)/span*100).toFixed(3);
+      if(parseFloat(width)<0.01) return '';
+      const dur=b.endMin-b.startMin;
+      return `<div class="gblock g${b.type}" style="left:${left}%;width:${width}%"
+        onmouseenter="showTip(event,'${b.id}','${b.type.toUpperCase()}','${m2t(b.startMin)}','${m2t(b.endMin)}',${dur})"
+        onmouseleave="hideTip()">${parseFloat(width)>3?b.id:''}</div>`;
+    }).join('');
+    return `<div class="gantt-row"><div class="gantt-label">${doc.docName}</div><div class="gantt-track">${bars}</div></div>`;
+  }).join('');
+  return `<div style="overflow-x:auto;"><div style="margin-left:88px;position:relative;height:16px;min-width:400px;">${axisHTML}</div>${rowsHTML}</div>`;
+}
+
+function showTip(e,id,type,start,end,dur){
+  const t=$('tip');
+  t.innerHTML=`<div style="color:var(--txt);font-weight:600;margin-bottom:4px;">${id}</div>Type:<span style="color:${type==='M2'?'var(--m2)':type==='M3'?'var(--m3)':'var(--m1)'}">${type}</span><br>Start:${start} End:${end}<br>Duration:${dur}min`;
+  t.style.display='block';
+}
+function hideTip(){$('tip').style.display='none';}
+document.addEventListener('mousemove',e=>{const t=$('tip');if(t.style.display==='block'){t.style.left=(e.clientX+12)+'px';t.style.top=(e.clientY-10)+'px';}});
+
+function mkPanel(id,icon,ibg,icol,title,open,body){
+  return `<div class="panel ${open?'open':''}" id="${id}">
+    <div class="ph" onclick="tp('${id}')"><div class="pt"><div class="pi" style="background:${ibg};color:${icol};">${icon}</div>${title}</div><div class="pc">▼</div></div>
+    <div class="pb"><div class="sp">${body}</div></div>
+  </div>`;
+}
+function switchDay(i){
+  _activeDay=i;
+  // Search both possible containers — works for manual, CSV, and lifecycle results
+  ['results','csvResults','lcResults'].forEach(containerId=>{
+    const container=$(containerId); if(!container) return;
+    const p=container.querySelector('#rd'); if(!p) return;
+    p.querySelectorAll('.dtab').forEach((t,idx)=>t.classList.toggle('active',idx===i));
+    p.querySelectorAll('[id^="db"]').forEach(b=>{b.style.display=b.id===`db${i}`?'block':'none';});
+  });
+}
+
+// ═══════════════ TAB SWITCHER ═══════════════
+function switchTab(tab) {
+  $('modeManual').style.display    = tab==='manual'    ? '' : 'none';
+  $('modeCsv').style.display       = tab==='csv'       ? '' : 'none';
+  $('modeLifecycle').style.display = tab==='lifecycle' ? '' : 'none';
+
+  ['tabManual','tabCsv','tabLifecycle'].forEach(id=>{
+    const el=$(id); if(!el) return;
+    const active = (id===`tab${tab.charAt(0).toUpperCase()+tab.slice(1)}`);
+    el.style.background  = active ? 'var(--m1)' : 'transparent';
+    el.style.borderColor = active ? 'var(--m1)' : '';
+    el.style.color       = active ? '#fff'       : '';
+  });
+
+  if(tab==='csv')       { updateCsvGlobalSummary(); renderCsvDoctors(); }
+  if(tab==='lifecycle') { renderLifecycle(); }
+}
+
+function updateCsvGlobalSummary() {
+  const el = $('csvGlobalSummary'); if(!el) return;
+  const as=fv('gAs'), m1d=fv('gM1d'), m2d=fv('gM2d'), m3d=fv('gM3d');
+  const lph=fv('gLph'), z1=iv('z1pct');
+  const r2=iv('gM2r'), r3=iv('gM3r'), r1=iv('gM1r');
+  const modeLabel = _floorMode==='ratio'
+    ? `Ratio ${r2}:${r3}:${r1} · ${_distMode}`
+    : `Min Slots M2=${iv('gM2s')} M3=${iv('gM3s')} M1=${iv('gM1s')}`;
+  el.innerHTML =
+    `Inherited from global config: atomic=${as}min · M1=${m1d}min M2=${m2d}min M3=${m3d}min · `+
+    `default lph=${lph} · Zone1=${z1}% (floor: ${modeLabel}) · Zone2=greedy M2→M3→M1`;
+}
+
+// ═══════════════ CSV STATE ═══════════════
+let csvDocs = []; // parsed from CSV
+
+// ═══════════════ CSV PARSER ═══════════════
+function loadCSV(input) {
+  const file = input.files[0];
+  if(!file) return;
+  $('csvFileName').textContent = file.name;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const lines = e.target.result.split(/\r?\n/).filter(l=>l.trim());
+    const headers = lines[0].split(',').map(h=>h.trim().toLowerCase());
+    const idIdx   = headers.indexOf('doc id');
+    const m1Idx   = headers.indexOf('m1');
+    const m2Idx   = headers.indexOf('m2');
+    const m3Idx   = headers.indexOf('m3');
+    const therIdx = headers.indexOf('therapy');
+    const lphIdx  = headers.indexOf('per hour leads');
+
+    csvDocs = [];
+    const seen = new Set();
+    for(let i=1;i<lines.length;i++){
+      const cols = lines[i].split(',').map(c=>c.trim());
+      const id = cols[idIdx];
+      if(!id || seen.has(id)) continue;
+      seen.add(id);
+      const m2r = parseInt(cols[m2Idx])||0;
+      const m3r = parseInt(cols[m3Idx])||0;
+      const m1r = parseInt(cols[m1Idx])||0;
+      const lph = parseInt(cols[lphIdx])||5;
+      const therapy = cols[therIdx]||'';
+      csvDocs.push({
+        id, name:id, therapy,
+        m2r, m3r, m1r, lph,
+        // per-doctor overrides (null = use default)
+        workH:null, breakH:null, start:null,
+        // daily lead queue overrides
+        m2q:null, m3q:null, m1q:null
+      });
+    }
+    renderCsvDoctors();
+    $('csvRunWrap').style.display = csvDocs.length ? '' : 'none';
+  };
+  reader.readAsText(file);
+}
+
+// ═══════════════ CSV DOCTOR RENDERER ═══════════════
+function renderCsvDoctors() {
+  if(!csvDocs.length) return;
+  updateCsvGlobalSummary();
+  const defWorkH  = parseFloat($('csvWorkH')?.value)||8;
+  const defBreakH = parseFloat($('csvBreakH')?.value)||1;
+  const defStart  = $('csvStart')?.value||'09:00';
+  const as        = fv('gAs');   // from global config
+  const z1pct     = iv('z1pct'); // from global config
+  const simDays   = parseInt($('csvDays')?.value)||40;
+
+  const rb = $('csvRunWrap')?.querySelector('button');
+  if(rb) rb.textContent = `▶ Run ${simDays}-day simulation (${csvDocs.length} doctors)`;
+
+  let html = `<div style="font-size:11px;color:var(--mut);margin-bottom:8px;">${csvDocs.length} doctors loaded. Daily queue auto-calculated from lph × working hours × ratio. Override per doctor below.</div>`;
+
+  // Group by therapy
+  const therapies = [...new Set(csvDocs.map(d=>d.therapy))];
+  therapies.forEach(therapy => {
+    const group = csvDocs.filter(d=>d.therapy===therapy);
+    html += `<div style="font-size:11px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.5px;margin:14px 0 6px;">${therapy} — ${group.length} doctors</div>`;
+    group.forEach(doc => {
+      const gi = csvDocs.indexOf(doc);
+      const workH  = doc.workH  ?? defWorkH;
+      const breakH = doc.breakH ?? defBreakH;
+      const netH   = workH - breakH;
+      const start  = doc.start  ?? defStart;
+      const totalSlots = Math.floor(netH * 60 / as);
+      const z1pct  = iv('z1pct');
+      const z1Total = Math.floor(totalSlots * z1pct / 100);
+      const rTotal = doc.m2r+doc.m3r+doc.m1r;
+
+      // Auto-calculated daily queue from ratio × total daily leads
+      const dailyCap = Math.floor(netH * doc.lph);
+      const autoM2 = rTotal>0 ? Math.floor(dailyCap * doc.m2r/rTotal) : 0;
+      const autoM3 = rTotal>0 ? Math.floor(dailyCap * doc.m3r/rTotal) : 0;
+      const autoM1 = rTotal>0 ? Math.floor(dailyCap * doc.m1r/rTotal) : 0;
+      const m2q = doc.m2q ?? autoM2;
+      const m3q = doc.m3q ?? autoM3;
+      const m1q = doc.m1q ?? autoM1;
+
+      // Floor slots from ratio
+      const fs = rTotal>0 ? {
+        m2: Math.floor(z1Total*doc.m2r/rTotal),
+        m3: Math.floor(z1Total*doc.m3r/rTotal),
+        m1: Math.floor(z1Total*doc.m1r/rTotal)
+      } : {m2:0,m3:0,m1:0};
+
+      html += `
+      <div style="background:var(--s2);border:1px solid var(--b1);border-radius:8px;padding:11px;margin-bottom:6px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span style="font-size:13px;font-weight:600;">${doc.name}</span>
+            <span style="font-size:10px;color:var(--mut);font-family:'DM Mono',monospace;">${therapy} · lph=${doc.lph} · ratio ${doc.m2r}:${doc.m3r}:${doc.m1r}</span>
+          </div>
+          <span style="font-size:10px;font-family:'DM Mono',monospace;color:var(--mut);">
+            ${netH}hr net · ${totalSlots} slots · Z1=${z1Total} → M2=${fs.m2} M3=${fs.m3} M1=${fs.m1}
+          </span>
+        </div>
+        <div class="g" style="grid-template-columns:repeat(7,1fr);gap:6px;">
+          <div class="fld"><label>Work hrs</label>
+            <input type="number" value="${workH}" min="1" max="24" step=".5"
+              onchange="csvDocs[${gi}].workH=parseFloat(this.value)||null;renderCsvDoctors()"></div>
+          <div class="fld"><label>Break hrs</label>
+            <input type="number" value="${breakH}" min="0" max="12" step=".5"
+              onchange="csvDocs[${gi}].breakH=parseFloat(this.value)||null;renderCsvDoctors()"></div>
+          <div class="fld"><label>Start</label>
+            <input type="time" value="${start}"
+              onchange="csvDocs[${gi}].start=this.value"></div>
+          <div class="fld"><label style="color:var(--m2)">M2/day</label>
+            <input type="number" id="cq${gi}m2" value="${m2q}" min="0"
+              oninput="csvDocs[${gi}].m2q=parseInt(this.value)||0;updateCsvDocPreview(${gi})"></div>
+          <div class="fld"><label style="color:var(--m3)">M3/day</label>
+            <input type="number" id="cq${gi}m3" value="${m3q}" min="0"
+              oninput="csvDocs[${gi}].m3q=parseInt(this.value)||0;updateCsvDocPreview(${gi})"></div>
+          <div class="fld"><label style="color:var(--m1)">M1/day</label>
+            <input type="number" id="cq${gi}m1" value="${m1q}" min="0"
+              oninput="csvDocs[${gi}].m1q=parseInt(this.value)||0;updateCsvDocPreview(${gi})"></div>
+          <div style="background:var(--s3);border-radius:5px;padding:6px;font-size:9px;font-family:'DM Mono',monospace;color:var(--mut);line-height:1.8;">
+            cap/day<br><span style="color:var(--txt)">${dailyCap}</span>
+          </div>
+        </div>
+        <div id="csvprev${gi}" style="font-size:10px;font-family:'DM Mono',monospace;color:var(--mut);margin-top:4px;">
+          Daily queue: M2=${m2q} M3=${m3q} M1=${m1q} · total=${m2q+m3q+m1q} · cap=${dailyCap}
+          ${m2q+m3q+m1q > dailyCap ? '<span style="color:var(--ov)"> ⚠ exceeds daily capacity</span>' : '<span style="color:var(--m2)"> ✓</span>'}
+        </div>
+      </div>`;
+    });
+  });
+
+  $('csvDoctorList').innerHTML = html;
+  $('csvRunWrap').style.display = '';
+}
+
+function updateCsvDocPreview(gi) {
+  const doc = csvDocs[gi];
+  const defWorkH  = parseFloat($('csvWorkH')?.value)||8;
+  const defBreakH = parseFloat($('csvBreakH')?.value)||1;
+  const workH  = doc.workH  ?? defWorkH;
+  const breakH = doc.breakH ?? defBreakH;
+  const netH   = workH - breakH;
+  const dailyCap = Math.floor(netH * doc.lph);
+  const m2q = doc.m2q ?? 0;
+  const m3q = doc.m3q ?? 0;
+  const m1q = doc.m1q ?? 0;
+  const total = m2q+m3q+m1q;
+  const prev = $(`csvprev${gi}`);
+  if(!prev) return;
+  prev.innerHTML = `Daily queue: M2=${m2q} M3=${m3q} M1=${m1q} · total=${total} · cap=${dailyCap}`
+    + (total>dailyCap ? ' <span style="color:var(--ov)">⚠ exceeds daily capacity</span>' : ' <span style="color:var(--m2)">✓</span>');
+}
+
+// ═══════════════ CSV SIMULATION RUNNER ═══════════════
+function runCsvSim() {
+  if(!csvDocs.length){ alert('Load a CSV first.'); return; }
+  // All these come from the global config panel
+  const as    = fv('gAs');
+  const m1d   = fv('gM1d'), m2d=fv('gM2d'), m3d=fv('gM3d');
+  const simD  = parseInt($('csvDays')?.value)||40;
+  // Doctor schedule defaults from CSV tab
+  const defWorkH  = parseFloat($('csvWorkH')?.value)||8;
+  const defBreakH = parseFloat($('csvBreakH')?.value)||1;
+  const defStart  = $('csvStart')?.value||'09:00';
+
+  // Build docs array compatible with scheduleDay
+  const simDocs = csvDocs.map(d=>({
+    id: d.id,
+    name: d.name,
+    start: d.start ?? defStart,
+    workH: d.workH ?? defWorkH,
+    breakH: d.breakH ?? defBreakH,
+    lph: d.lph,
+    m2r: d.m2r, m3r: d.m3r, m1r: d.m1r,
+    m2s: null, m3s: null, m1s: null,
+    _lphOvr: true
+  }));
+
+  // Build per-day queues (same queue every day — steady state)
+  const fifoM2={}, fifoM3={};
+  simDocs.forEach(d=>{ fifoM2[d.id]=[]; fifoM3[d.id]=[]; });
+  let fifoM1=[];
+  const states = simDocs.map(d=>({doc:d}));
+  const allDays=[]; let lid=0;
+
+  for(let day=1; day<=simD; day++){
+    // Add daily queue for each doctor
+    simDocs.forEach(d=>{
+      const src = csvDocs.find(c=>c.id===d.id);
+      const netH = d.workH - d.breakH;
+      const dailyCap = Math.floor(netH * d.lph);
+      const rTotal = d.m2r+d.m3r+d.m1r;
+      const m2q = src.m2q ?? (rTotal>0 ? Math.floor(dailyCap*d.m2r/rTotal) : 0);
+      const m3q = src.m3q ?? (rTotal>0 ? Math.floor(dailyCap*d.m3r/rTotal) : 0);
+      const m1q = src.m1q ?? (rTotal>0 ? Math.floor(dailyCap*d.m1r/rTotal) : 0);
+      for(let i=0;i<m2q;i++) fifoM2[d.id].push({id:++lid,day});
+      for(let i=0;i<m3q;i++) fifoM3[d.id].push({id:++lid,day});
+      for(let i=0;i<m1q;i++) fifoM1.push({id:++lid,day,docId:d.id});
+    });
+
+    const qB={
+      m1:fifoM1.length,
+      m2:Object.values(fifoM2).reduce((a,b)=>a+b.length,0),
+      m3:Object.values(fifoM3).reduce((a,b)=>a+b.length,0)
+    };
+    const dayDocs = scheduleDay(states,fifoM2,fifoM3,fifoM1,as,m1d,m2d,m3d);
+    const qA={
+      m1:fifoM1.length,
+      m2:Object.values(fifoM2).reduce((a,b)=>a+b.length,0),
+      m3:Object.values(fifoM3).reduce((a,b)=>a+b.length,0)
+    };
+
+    // Daily added
+    const added = simDocs.reduce((acc,d)=>{
+      const src=csvDocs.find(c=>c.id===d.id);
+      const netH=d.workH-d.breakH, dailyCap=Math.floor(netH*d.lph);
+      const rTotal=d.m2r+d.m3r+d.m1r;
+      acc.m2 += src.m2q??(rTotal>0?Math.floor(dailyCap*d.m2r/rTotal):0);
+      acc.m3 += src.m3q??(rTotal>0?Math.floor(dailyCap*d.m3r/rTotal):0);
+      acc.m1 += src.m1q??(rTotal>0?Math.floor(dailyCap*d.m1r/rTotal):0);
+      return acc;
+    },{m1:0,m2:0,m3:0});
+
+    allDays.push({day,docs:dayDocs,qBefore:qB,qAfter:qA,added});
+  }
+
+  renderResults(allDays,{as,m1d,m2d,m3d}, 'csvResults');
+}
+
+// ═══════════════ LIFECYCLE STATE ═══════════════
+let lcFunnel = new Array(90).fill(50); // 90 days — M1 flows every day
+
+function renderLifecycle() { updateLcGlobalSummary(); renderLcFunnelGrid(); updateLcQueuePreview(); }
+
+function updateLcGlobalSummary() {
+  const el=$('lcGlobalSummary'); if(!el) return;
+  const as=fv('gAs'),m1d=fv('gM1d'),m2d=fv('gM2d'),m3d=fv('gM3d'),lph=fv('gLph'),z1=iv('z1pct');
+  const r2=iv('gM2r'),r3=iv('gM3r'),r1=iv('gM1r');
+  const modeLabel=_floorMode==='ratio'
+    ?`Ratio ${r2}:${r3}:${r1} · ${_distMode}`
+    :`Min Slots M2=${iv('gM2s')} M3=${iv('gM3s')} M1=${iv('gM1s')}`;
+  const srcDocs=csvDocs.length?csvDocs:docs;
+  const docSrc=csvDocs.length?`${csvDocs.length} doctors from CSV`:`${docs.length} doctors from Manual tab`;
+  const workH=parseFloat($('lcWorkH')?.value)||8, breakH=parseFloat($('lcBreakH')?.value)||1;
+  const totalCap=srcDocs.reduce((a,d)=>a+Math.floor((workH-breakH)*(d.lph||lph)),0);
+  el.innerHTML=
+    `Inherited: atomic=${as}min · M1=${m1d}min M2=${m2d}min M3=${m3d}min · lph=${lph} · `+
+    `Zone1=${z1}% (floor: ${modeLabel}) · Zone2=greedy M2→M3→M1<br>`+
+    `<span style="color:var(--m2)">${docSrc}</span> · combined capacity: <span style="color:var(--txt)">${totalCap} leads/day</span>`;
+}
+
+function renderLcFunnelGrid() {
+  const grid=$('lcFunnelGrid'); if(!grid) return;
+  const maxV=Math.max(...lcFunnel,1);
+  // Color-code: days 1-40 = M1 only, days 41-80 = M1+M2, days 81-90 = M1+M2+M3
+  grid.innerHTML=lcFunnel.map((v,i)=>{
+    const d=i+1;
+    const phase=d<=40?'var(--m1)':d<=80?'var(--m2)':'var(--m3)';
+    const phaseLbl=d===41?'M2↑':d===81?'M3↑':'';
+    return `<div style="display:flex;flex-direction:column;gap:2px;">
+      <div style="font-size:8px;color:${phase};font-family:'DM Mono',monospace;text-align:center;">${phaseLbl||('D'+d)}</div>
+      <input type="number" value="${v}" min="0"
+        style="text-align:center;padding:3px 1px;font-size:10px;border-color:${d===41||d===81?phase:''};"
+        onchange="lcFunnel[${i}]=parseInt(this.value)||0;updateLcQueuePreview()">
+      <div style="height:3px;border-radius:2px;background:${phase};opacity:.7;width:${Math.round(v/maxV*100)}%;"></div>
+    </div>`;
+  }).join('');
+}
+
+function updateLcQueuePreview() {
+  const el=$('lcQueuePreview'); if(!el) return;
+  updateLcGlobalSummary();
+  const totalAcq=lcFunnel.reduce((a,b)=>a+b,0);
+  const m1total=lcFunnel.reduce((a,b)=>a+b,0); // all 90 days
+  const m2total=lcFunnel.slice(0,50).reduce((a,b)=>a+b,0); // days 1-50 → M2 on days 41-90
+  const m3total=lcFunnel.slice(0,10).reduce((a,b)=>a+b,0); // days 1-10 → M3 on days 81-90
+  el.innerHTML=
+    `Total acquisitions: ${totalAcq} over 90 days<br>`+
+    `<span style="color:var(--m1)">M1</span>: ${m1total} leads (every day) · `+
+    `<span style="color:var(--m2)">M2</span>: ${m2total} leads entering (days 41-90) · `+
+    `<span style="color:var(--m3)">M3</span>: ${m3total} leads entering (days 81-90)`;
+}
+
+function lcFillUniform() {
+  const base=parseInt($('lcBase')?.value)||50;
+  lcFunnel=new Array(90).fill(base);
+  renderLcFunnelGrid(); updateLcQueuePreview();
+}
+
+function lcApplySpike() {
+  const day=parseInt($('lcSpikeDay')?.value), val=parseInt($('lcSpikeVal')?.value);
+  if(!day||day<1||day>90||isNaN(val)){alert('Enter valid day (1-90) and value.');return;}
+  lcFunnel[day-1]=val;
+  renderLcFunnelGrid(); updateLcQueuePreview();
+}
+
+// ═══════════════ LIFECYCLE SIMULATION ═══════════════
+function runLifecycleSim() {
+  // Read ALL config from global inputs
+  const as=fv('gAs'), m1d=fv('gM1d'), m2d=fv('gM2d'), m3d=fv('gM3d');
+  const defWorkH=parseFloat($('lcWorkH')?.value)||8;
+  const defBreakH=parseFloat($('lcBreakH')?.value)||1;
+  const defStart=$('lcStart')?.value||'09:00';
+  const simDays=90;
+
+  // Use CSV doctors if loaded, else manual docs
+  const srcDocs=csvDocs.length?csvDocs:docs;
+  if(!srcDocs.length){alert('No doctors configured.');return;}
+
+  const simDocs=srcDocs.map(d=>({
+    id:d.id||d.name, name:d.name,
+    // All doctors get same schedule — lifecycle default applies uniformly
+    start:defStart, workH:defWorkH, breakH:defBreakH,
+    lph:d.lph,
+    m2r:d.m2r!=null?d.m2r:iv('gM2r'),
+    m3r:d.m3r!=null?d.m3r:iv('gM3r'),
+    m1r:d.m1r!=null?d.m1r:iv('gM1r'),
+    m2s:null,m3s:null,m1s:null,_lphOvr:true
+  }));
+
+  // Interleaved capacity-weighted pool: [D1,D2,D3,D4,D5, D1,D2,D3,D4,D5, ...]
+  // This ensures round-robin distributes evenly across doctors regardless of
+  // how many acquisitions there are per day.
+  const caps = simDocs.map(d=>Math.max(1,Math.floor((d.workH-d.breakH)*d.lph)));
+  const maxCap = Math.max(...caps);
+  const docPool=[];
+  for(let c=0;c<maxCap;c++){
+    simDocs.forEach((d,i)=>{ if(c<caps[i]) docPool.push(d.id); });
+  }
+
+  // Pre-assign all 90 days of acquisitions to doctors
+  const acquisitionCohorts={};
+  let uid=0, poolIdx=0;
+  lcFunnel.forEach((count,di)=>{
+    const acqDay=di+1;
+    acquisitionCohorts[acqDay]=[];
+    for(let u=0;u<count;u++){
+      uid++;
+      const docId=docPool[poolIdx%docPool.length];
+      poolIdx++;
+      acquisitionCohorts[acqDay].push({uid,docId});
+    }
+  });
+
+  // Run 90-day simulation
+  const fifoM2={},fifoM3={};
+  simDocs.forEach(d=>{fifoM2[d.id]=[];fifoM3[d.id]=[];});
+  let fifoM1=[];
+  const states=simDocs.map(d=>({doc:d}));
+  const allDays=[]; let lid=0;
+
+  for(let day=1;day<=simDays;day++){
+    // M1: acquired today (all 90 days)
+    (acquisitionCohorts[day]||[]).forEach(({uid,docId})=>{
+      fifoM1.push({id:++lid,uid,docId,day});
+    });
+    // M2: acquired 40 days ago → sticky doctor
+    (acquisitionCohorts[day-40]||[]).forEach(({uid,docId})=>{
+      if(!fifoM2[docId]) fifoM2[docId]=[];
+      fifoM2[docId].push({id:++lid,uid,docId,day});
+    });
+    // M3: acquired 80 days ago → sticky doctor
+    (acquisitionCohorts[day-80]||[]).forEach(({uid,docId})=>{
+      if(!fifoM3[docId]) fifoM3[docId]=[];
+      fifoM3[docId].push({id:++lid,uid,docId,day});
+    });
+
+    const qB={
+      m1:fifoM1.length,
+      m2:Object.values(fifoM2).reduce((a,b)=>a+b.length,0),
+      m3:Object.values(fifoM3).reduce((a,b)=>a+b.length,0)
+    };
+    const dayDocs=scheduleDay(states,fifoM2,fifoM3,fifoM1,as,m1d,m2d,m3d);
+    // Attach per-doctor overflow — remaining queue per doctor after this day's scheduling
+    dayDocs.forEach((doc,di)=>{
+      const docId = simDocs[di]?.id;
+      doc.overflow = {
+        m2: docId ? (fifoM2[docId]||[]).length : 0,
+        m3: docId ? (fifoM3[docId]||[]).length : 0,
+        m1: docId ? fifoM1.filter(l=>l.docId===docId).length : 0
+      };
+    });
+    const qA={
+      m1:fifoM1.length,
+      m2:Object.values(fifoM2).reduce((a,b)=>a+b.length,0),
+      m3:Object.values(fifoM3).reduce((a,b)=>a+b.length,0)
+    };
+    allDays.push({day,docs:dayDocs,qBefore:qB,qAfter:qA,added:{
+      m1:(acquisitionCohorts[day]||[]).length,
+      m2:(acquisitionCohorts[day-40]||[]).length,
+      m3:(acquisitionCohorts[day-80]||[]).length
+    }});
+  }
+
+  renderLifecycleResults(allDays,{as,m1d,m2d,m3d});
+}
+
+function renderLifecycleResults(allDays,meta) {
+  let totAlloc={m1:0,m2:0,m3:0},totIn={m1:0,m2:0,m3:0};
+  allDays.forEach(d=>{
+    totIn.m1+=d.added.m1;totIn.m2+=d.added.m2;totIn.m3+=d.added.m3;
+    d.docs.forEach(doc=>{totAlloc.m1+=doc.allocated.m1;totAlloc.m2+=doc.allocated.m2;totAlloc.m3+=doc.allocated.m3;});
+  });
+  const lastQ=allDays[allDays.length-1].qAfter;
+  const pct=(a,b)=>b>0?Math.round(a/b*100):a>0?100:0;
+
+  let html=`<div class="panel open" id="lrs">
+    <div class="ph" onclick="tp('lrs')"><div class="pt"><div class="pi" style="background:rgba(99,102,241,.15);color:var(--m1);">📊</div>Lifecycle results — 90 days</div><div class="pc">▼</div></div>
+    <div class="pb"><div class="sp">
+    <div class="mrow">
+      <div class="mc"><div class="ml">M1 in</div><div class="mv" style="color:var(--m1)">${totIn.m1}</div><div class="ms">all 90 days</div></div>
+      <div class="mc"><div class="ml">M1 done</div><div class="mv" style="color:var(--m1)">${totAlloc.m1}</div><div class="ms">${pct(totAlloc.m1,totIn.m1)}%</div></div>
+      <div class="mc"><div class="ml">M2 in</div><div class="mv" style="color:var(--m2)">${totIn.m2}</div><div class="ms">days 41-90</div></div>
+      <div class="mc"><div class="ml">M2 done</div><div class="mv" style="color:var(--m2)">${totAlloc.m2}</div><div class="ms">${pct(totAlloc.m2,totIn.m2)}%</div></div>
+      <div class="mc"><div class="ml">M3 in</div><div class="mv" style="color:var(--m3)">${totIn.m3}</div><div class="ms">days 81-90</div></div>
+      <div class="mc"><div class="ml">M3 done</div><div class="mv" style="color:var(--m3)">${totAlloc.m3}</div><div class="ms">${pct(totAlloc.m3,totIn.m3)}%</div></div>
+      <div class="mc"><div class="ml">Final queue</div><div class="mv" style="color:${lastQ.m1+lastQ.m2+lastQ.m3>0?'var(--ov)':'var(--m2)'}">${lastQ.m1+lastQ.m2+lastQ.m3}</div><div class="ms">M2:${lastQ.m2} M3:${lastQ.m3} M1:${lastQ.m1}</div></div>
+    </div>
+    <div class="sep"></div>
+    ${['M2','M3','M1'].map(t=>{const k=t.toLowerCase();const p=pct(totAlloc[k],totIn[k]);const ov=lastQ[k];
+      return `<div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
+        <div style="width:28px;font-size:11px;color:var(--${k});font-weight:600;">${t}</div>
+        <div style="flex:1;height:22px;background:var(--s3);border-radius:5px;overflow:hidden;">
+          <div style="height:100%;width:${p}%;background:var(--${k});opacity:.7;border-radius:5px;display:flex;align-items:center;padding-left:8px;font-size:10px;color:#fff;overflow:hidden;">${totAlloc[k]} scheduled</div>
+        </div>
+        <div style="font-size:11px;font-family:'DM Mono',monospace;color:var(--${k});width:36px;text-align:right;">${p}%</div>
+        ${ov>0?`<span class="badge bov">${ov} OV</span>`:`<span class="badge bgood">✓</span>`}
+      </div>`;}).join('')}
+    <div class="sep"></div>
+    <div style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--mut);margin-bottom:8px;">Day-by-day breakdown — M1 + M2 fill + overflow</div>
+    <div class="tw"><table>
+      <thead><tr>
+        <th>Day</th><th>Phase</th>
+        <th class="r">+M1</th><th class="r">+M2</th><th class="r">+M3</th>
+        <th class="r">Q start</th>
+        <th class="r">M1✓</th><th class="r">M2✓</th><th class="r">M3✓</th>
+        <th class="r">Q end</th>
+        <th class="r">M1 OV</th><th class="r">M2 OV</th><th class="r">M3 OV</th>
+        <th>M2 fill</th>
+      </tr></thead>
+      <tbody>${allDays.map(d=>{
+        const qs=d.qBefore.m1+d.qBefore.m2+d.qBefore.m3;
+        const qe=d.qAfter.m1+d.qAfter.m2+d.qAfter.m3;
+        const sc1=d.docs.reduce((s,x)=>s+x.allocated.m1,0);
+        const sc2=d.docs.reduce((s,x)=>s+x.allocated.m2,0);
+        const sc3=d.docs.reduce((s,x)=>s+x.allocated.m3,0);
+        const m2pct=pct(sc2,d.added.m2);
+        const phase=d.day<=40?'M1':'d.day'<=80?'M1+M2':'M1+M2+M3';
+        const phaseColor=d.day<=40?'var(--m1)':d.day<=80?'var(--m2)':'var(--m3)';
+        const hasOV=d.qAfter.m2>0||d.qAfter.m3>0||d.qAfter.m1>0;
+        const isM2Start=d.day===41, isM3Start=d.day===81;
+        return `<tr style="${isM2Start?'border-top:2px solid var(--m2)':isM3Start?'border-top:2px solid var(--m3)':''}${hasOV?';color:var(--ov)':''}">
+          <td style="font-family:'DM Mono',monospace;font-size:11px;">${d.day}</td>
+          <td><span style="font-size:9px;color:${phaseColor};font-weight:600;">${d.day<=40?'M1':d.day<=80?'M1+M2':'M1+M2+M3'}</span></td>
+          <td class="r"><span class="badge bm1">${d.added.m1}</span></td>
+          <td class="r">${d.added.m2?`<span class="badge bm2">${d.added.m2}</span>`:'<span style="color:var(--dim)">—</span>'}</td>
+          <td class="r">${d.added.m3?`<span class="badge bm3">${d.added.m3}</span>`:'<span style="color:var(--dim)">—</span>'}</td>
+          <td class="r">${qs}</td>
+          <td class="r" style="color:var(--m1)">${sc1}</td>
+          <td class="r" style="color:var(--m2);font-weight:600">${sc2}</td>
+          <td class="r" style="color:var(--m3)">${sc3}</td>
+          <td class="r">${qe}</td>
+          <td class="r">${d.qAfter.m1>0?`<span class="badge bov">${d.qAfter.m1}</span>`:'-'}</td>
+          <td class="r">${d.qAfter.m2>0?`<span class="badge bov">${d.qAfter.m2}</span>`:'-'}</td>
+          <td class="r">${d.qAfter.m3>0?`<span class="badge bov">${d.qAfter.m3}</span>`:'-'}</td>
+          <td>${d.added.m2?`<div style="display:flex;align-items:center;gap:4px;">
+            <div style="width:50px;height:5px;background:var(--s3);border-radius:3px;overflow:hidden;">
+              <div style="width:${m2pct}%;height:100%;background:${m2pct>=90?'var(--m2)':m2pct>=60?'var(--m3)':'var(--ov)'};"></div>
+            </div><span style="font-size:10px;">${m2pct}%</span>
+          </div>`:'—'}</td>
+        </tr>`;
+      }).join('')}</tbody>
+    </table></div>
+    </div></div></div>`;
+
+  // ── Capacity Utilization Panel ──
+  // Per doctor: total slots available, used, utilization %, Z1 vs Z2 split
+  // Per day aggregate: utilization trend across 90 days
+  const docNames = allDays[0].docs.map(d=>d.docName);
+  const numDocs  = docNames.length;
+
+  // Aggregate per doctor across all days
+  const docStats = docNames.map((name,di)=>{
+    let totCap=0, totUsed=0, totZ1=0, totZ2=0, totM2=0, totM3=0, totM1=0;
+    allDays.forEach(d=>{
+      const doc=d.docs[di];
+      if(!doc) return;
+      totCap  += doc.totalSlots;
+      totUsed += doc.usedSlots;
+      totZ1   += doc.allocZ1.m2+doc.allocZ1.m3+doc.allocZ1.m1;
+      totZ2   += doc.allocZ2.m2+doc.allocZ2.m3+doc.allocZ2.m1;
+      totM2   += doc.allocated.m2;
+      totM3   += doc.allocated.m3;
+      totM1   += doc.allocated.m1;
+    });
+    const util = totCap>0?Math.round(totUsed/totCap*100):0;
+    return {name,totCap,totUsed,totZ1,totZ2,totM2,totM3,totM1,util};
+  });
+
+  // Daily aggregate utilization
+  const dailyUtil = allDays.map(d=>{
+    const cap  = d.docs.reduce((s,x)=>s+x.totalSlots,0);
+    const used = d.docs.reduce((s,x)=>s+x.usedSlots,0);
+    return cap>0?Math.round(used/cap*100):0;
+  });
+  const avgUtil = Math.round(dailyUtil.reduce((a,b)=>a+b,0)/dailyUtil.length);
+  const maxUtil = Math.max(...dailyUtil);
+  const minUtil = Math.min(...dailyUtil);
+
+  // Heatmap: 90 cells, color by utilization
+  const heatmap = dailyUtil.map((u,i)=>{
+    const col = u>=90?'#10b981':u>=70?'#f59e0b':u>=50?'#6366f1':'#ef4444';
+    const phase = (i+1)<=40?'M1':(i+1)<=80?'M1+M2':'M1+M2+M3';
+    return `<div title="Day ${i+1} · ${u}% util · ${phase}"
+      style="height:18px;border-radius:2px;background:${col};opacity:${0.3+u/100*0.7};cursor:default;"></div>`;
+  }).join('');
+
+  html+=`<div class="panel open" id="lcu">
+    <div class="ph" onclick="tp('lcu')"><div class="pt"><div class="pi" style="background:rgba(16,185,129,.15);color:var(--m2);">📈</div>Capacity utilization</div><div class="pc">▼</div></div>
+    <div class="pb"><div class="sp">
+
+    <!-- Summary cards -->
+    <div class="mrow">
+      <div class="mc"><div class="ml">Avg utilization</div><div class="mv" style="color:${avgUtil>=80?'var(--m2)':avgUtil>=60?'var(--m3)':'var(--ov)'}">${avgUtil}%</div><div class="ms">across 90 days</div></div>
+      <div class="mc"><div class="ml">Peak day</div><div class="mv" style="color:var(--m2)">${maxUtil}%</div><div class="ms">day ${dailyUtil.indexOf(maxUtil)+1}</div></div>
+      <div class="mc"><div class="ml">Lowest day</div><div class="mv" style="color:${minUtil<50?'var(--ov)':'var(--m3)'}">${minUtil}%</div><div class="ms">day ${dailyUtil.indexOf(minUtil)+1}</div></div>
+      <div class="mc"><div class="ml">Days ≥80%</div><div class="mv" style="color:var(--m2)">${dailyUtil.filter(u=>u>=80).length}</div><div class="ms">of 90</div></div>
+      <div class="mc"><div class="ml">Days <50%</div><div class="mv" style="color:${dailyUtil.filter(u=>u<50).length>0?'var(--ov)':'var(--m2)'}">${dailyUtil.filter(u=>u<50).length}</div><div class="ms">underutilized</div></div>
+      <div class="mc"><div class="ml">Days overflowed</div><div class="mv" style="color:${allDays.filter(d=>d.qAfter.m2+d.qAfter.m3+d.qAfter.m1>0).length>0?'var(--ov)':'var(--m2)'}">${allDays.filter(d=>d.qAfter.m2+d.qAfter.m3+d.qAfter.m1>0).length}</div><div class="ms">had overflow</div></div>
+    </div>
+
+    <!-- Utilization heatmap -->
+    <div style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--mut);margin-bottom:8px;">Utilization heatmap — 90 days (hover for detail)</div>
+    <div style="display:grid;grid-template-columns:repeat(90,1fr);gap:2px;margin-bottom:6px;">${heatmap}</div>
+    <div style="display:flex;gap:16px;font-size:10px;color:var(--mut);margin-bottom:16px;">
+      <div style="display:flex;align-items:center;gap:4px;"><div style="width:10px;height:10px;border-radius:2px;background:#10b981;"></div>≥90%</div>
+      <div style="display:flex;align-items:center;gap:4px;"><div style="width:10px;height:10px;border-radius:2px;background:#f59e0b;"></div>70-89%</div>
+      <div style="display:flex;align-items:center;gap:4px;"><div style="width:10px;height:10px;border-radius:2px;background:#6366f1;"></div>50-69%</div>
+      <div style="display:flex;align-items:center;gap:4px;"><div style="width:10px;height:10px;border-radius:2px;background:#ef4444;"></div><50%</div>
+      <div style="display:flex;align-items:center;gap:4px;margin-left:8px;padding-left:8px;border-left:1px solid var(--b1);">
+        <div style="width:10px;height:10px;border-radius:2px;background:var(--m1);opacity:.5;"></div>Day 1-40: M1
+        <div style="width:10px;height:10px;border-radius:2px;background:var(--m2);opacity:.5;margin-left:6px;"></div>41-80: +M2
+        <div style="width:10px;height:10px;border-radius:2px;background:var(--m3);opacity:.5;margin-left:6px;"></div>81-90: +M3
+      </div>
+    </div>
+
+    <!-- Per-doctor breakdown -->
+    <div style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--mut);margin-bottom:8px;">Per doctor — 90-day totals</div>
+    <div class="tw"><table>
+      <thead><tr>
+        <th>Doctor</th>
+        <th class="r">Total slots</th>
+        <th class="r">Used slots</th>
+        <th class="r">Util %</th>
+        <th>Util bar</th>
+        <th class="r">Z1 leads</th>
+        <th class="r">Z2 leads</th>
+        <th class="r">M2 done</th>
+        <th class="r">M3 done</th>
+        <th class="r">M1 done</th>
+      </tr></thead>
+      <tbody>${docStats.map(s=>`<tr>
+        <td class="n">${s.name}</td>
+        <td class="r">${s.totCap}</td>
+        <td class="r">${s.totUsed}</td>
+        <td class="r"><span class="badge ${s.util>=80?'bgood':s.util>=60?'bwarn':'bbad'}">${s.util}%</span></td>
+        <td style="min-width:100px;">
+          <div style="height:6px;background:var(--s3);border-radius:3px;overflow:hidden;">
+            <div style="width:${s.util}%;height:100%;background:${s.util>=80?'var(--m2)':s.util>=60?'var(--m3)':'var(--ov)'};border-radius:3px;"></div>
+          </div>
+        </td>
+        <td class="r">${s.totZ1}</td>
+        <td class="r">${s.totZ2}</td>
+        <td class="r" style="color:var(--m2);font-weight:600">${s.totM2}</td>
+        <td class="r" style="color:var(--m3)">${s.totM3}</td>
+        <td class="r" style="color:var(--m1)">${s.totM1}</td>
+      </tr>`).join('')}</tbody>
+      <tfoot><tr style="border-top:1px solid var(--b2);font-weight:600;">
+        <td>Total</td>
+        <td class="r">${docStats.reduce((a,s)=>a+s.totCap,0)}</td>
+        <td class="r">${docStats.reduce((a,s)=>a+s.totUsed,0)}</td>
+        <td class="r"><span class="badge ${avgUtil>=80?'bgood':avgUtil>=60?'bwarn':'bbad'}">${avgUtil}%</span></td>
+        <td></td>
+        <td class="r">${docStats.reduce((a,s)=>a+s.totZ1,0)}</td>
+        <td class="r">${docStats.reduce((a,s)=>a+s.totZ2,0)}</td>
+        <td class="r" style="color:var(--m2)">${docStats.reduce((a,s)=>a+s.totM2,0)}</td>
+        <td class="r" style="color:var(--m3)">${docStats.reduce((a,s)=>a+s.totM3,0)}</td>
+        <td class="r" style="color:var(--m1)">${docStats.reduce((a,s)=>a+s.totM1,0)}</td>
+      </tr></tfoot>
+    </table></div>
+    </div></div></div>`;
+
+  $('lcResults').innerHTML=html;
+
+  // ── Day-wise doctor hour grid (separate panel appended after) ──
+  const dayPanel = buildLcDayPanel(allDays, meta);
+  $('lcResults').insertAdjacentHTML('beforeend', dayPanel);
+
+  $('lcResults').scrollIntoView({behavior:'smooth'});
+}
+
+function buildLcDayPanel(allDays, meta) {
+  const as=meta.as, m1d=meta.m1d, m2d=meta.m2d, m3d=meta.m3d;
+  const SPH=sph(as), S1=sfl(m1d,as), S2=sfl(m2d,as), S3=sfl(m3d,as);
+
+  // Day tabs — show 10 days at a time to avoid rendering 90×N doctors
+  // User picks a day range bracket
+  const tabs = allDays.map((d,i)=>
+    `<button class="dtab ${i===0?'active':''}" onclick="lcSwitchDay(${i})">${d.day}</button>`
+  ).join('');
+
+  const bodies = allDays.map((d,di)=>`
+    <div id="lcdb${di}" style="display:${di===0?'block':'none'}">
+      <div class="mrow">
+        <div class="mc"><div class="ml">Day</div><div class="mv">${d.day}</div>
+          <div class="ms">${d.day<=40?'M1 only':d.day<=80?'M1+M2':'M1+M2+M3'}</div></div>
+        <div class="mc"><div class="ml">+M1</div><div class="mv" style="color:var(--m1)">${d.added.m1}</div></div>
+        <div class="mc"><div class="ml">+M2</div><div class="mv" style="color:var(--m2)">${d.added.m2||'—'}</div></div>
+        <div class="mc"><div class="ml">+M3</div><div class="mv" style="color:var(--m3)">${d.added.m3||'—'}</div></div>
+        <div class="mc"><div class="ml">Q start</div><div class="mv">${d.qBefore.m1+d.qBefore.m2+d.qBefore.m3}</div></div>
+        <div class="mc"><div class="ml">Q end</div><div class="mv" style="color:${d.qAfter.m1+d.qAfter.m2+d.qAfter.m3>0?'var(--ov)':'var(--m2)'}">${d.qAfter.m1+d.qAfter.m2+d.qAfter.m3}</div></div>
+      </div>
+
+      ${d.docs.map(doc=>{
+        const hourly = doc.hourly;
+        return `
+        <div style="margin-bottom:16px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+            <div>
+              <span style="font-size:12px;font-weight:600;">${doc.docName}</span>
+              <span style="color:var(--mut);font-weight:400;font-size:11px;margin-left:8px;">
+                Z1=${doc.zc.z1pct}% · ${doc.lph} lph · util
+                <span style="color:${doc.timeUtil>=80?'var(--m2)':doc.timeUtil>=60?'var(--m3)':'var(--ov)'}">${doc.timeUtil}%</span>
+              </span>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;font-size:11px;font-family:'DM Mono',monospace;">
+              <span>Z1: <span style="color:var(--m2)">${doc.allocZ1.m2}</span>·<span style="color:var(--m3)">${doc.allocZ1.m3}</span>·<span style="color:var(--m1)">${doc.allocZ1.m1}</span></span>
+              <span>Z2: <span style="color:var(--m2)">${doc.allocZ2.m2}</span>·<span style="color:var(--m3)">${doc.allocZ2.m3}</span>·<span style="color:var(--m1)">${doc.allocZ2.m1}</span></span>
+              ${doc.overflow&&(doc.overflow.m2+doc.overflow.m3+doc.overflow.m1)>0
+                ? `<span class="badge bov">OV M2:${doc.overflow.m2} M3:${doc.overflow.m3} M1:${doc.overflow.m1}</span>`
+                : `<span class="badge bgood">✓ no overflow</span>`}
+            </div>
+          </div>
+          <div class="hgrid">
+            ${hourly.map(h=>{
+              const cells=[];
+              for(let x=0;x<h.m2;x++) cells.push({t:'m2',w:S2,sih:h.sih});
+              for(let x=0;x<h.m3;x++) cells.push({t:'m3',w:S3,sih:h.sih});
+              for(let x=0;x<h.m1;x++) cells.push({t:'m1',w:S1,sih:h.sih});
+              const usedS=h.m2*S2+h.m3*S3+h.m1*S1;
+              if(h.sih-usedS>0) cells.push({t:null,w:h.sih-usedS,sih:h.sih});
+              const cellsHTML=cells.map(c=>{
+                const pct=(c.w/c.sih*100).toFixed(2);
+                return `<div class="hcell ${c.t?'c'+c.t:'cempty'}" style="flex:0 0 ${pct}%;max-width:${pct}%">${c.t||''}</div>`;
+              }).join('');
+              const minsUsed=h.m2*m2d+h.m3*m3d+h.m1*m1d;
+              return `<div class="hrow">
+                <div class="hlbl">${h.time}</div>
+                <div class="hcells">${cellsHTML}</div>
+                <div class="hstat">m2=${h.m2} m3=${h.m3} m1=${h.m1} · ${minsUsed}/60min</div>
+              </div>`;
+            }).join('')}
+          </div>
+        </div>`;
+      }).join('')}
+
+      ${(d.qAfter.m1+d.qAfter.m2+d.qAfter.m3)>0
+        ?`<div class="warn">Overflow → M2:${d.qAfter.m2} M3:${d.qAfter.m3} M1:${d.qAfter.m1}</div>`
+        :`<div class="ok">✓ All leads scheduled — no overflow today</div>`}
+    </div>`
+  ).join('');
+
+  return `<div class="panel" id="lcdv" style="margin-top:10px;">
+    <div class="ph" onclick="tp('lcdv')"><div class="pt">
+      <div class="pi" style="background:rgba(245,158,11,.15);color:var(--m3);">📅</div>Day-wise doctor view
+    </div><div class="pc">▼</div></div>
+    <div class="pb"><div class="sp">
+      <div style="font-size:11px;color:var(--mut);margin-bottom:10px;">Click any day to see each doctor's hour grid for that day.</div>
+      <div class="dtabs" style="flex-wrap:wrap;max-height:80px;overflow-y:auto;">${tabs}</div>
+      ${bodies}
+    </div></div>
+  </div>`;
+}
+
+function lcSwitchDay(i) {
+  const container = $('lcResults');
+  container.querySelectorAll('.dtab').forEach((t,idx)=>t.classList.toggle('active',idx===i));
+  container.querySelectorAll('[id^="lcdb"]').forEach(b=>{
+    b.style.display = b.id===`lcdb${i}` ? 'block' : 'none';
+  });
+}
+// ═══════════════ INIT ═══════════════
+function init(){
+  const lph=iv('gLph');
+  docs=[
+    {id:1,name:'Doctor A',start:'09:00',workH:8,breakH:1,lph,m2r:null,m3r:null,m1r:null,m2s:null,m3s:null,m1s:null,_lphOvr:false},
+    {id:2,name:'Doctor B',start:'09:00',workH:8,breakH:1,lph,m2r:null,m3r:null,m1r:null,m2s:null,m3s:null,m1s:null,_lphOvr:false},
+    {id:3,name:'Doctor C',start:'10:00',workH:6,breakH:0.5,lph,m2r:null,m3r:null,m1r:null,m2s:null,m3s:null,m1s:null,_lphOvr:false},
+    {id:4,name:'Doctor D',start:'09:00',workH:8,breakH:1,lph,m2r:null,m3r:null,m1r:null,m2s:null,m3s:null,m1s:null,_lphOvr:false},
+    {id:5,name:'Doctor E',start:'10:00',workH:6,breakH:1,lph,m2r:null,m3r:null,m1r:null,m2s:null,m3s:null,m1s:null,_lphOvr:false},
+  ];
+  renderDocs(); renderBuckets(); refresh(); onZone(); onFloor();
+}
+init();
+</script>
+</body>
+</html>
